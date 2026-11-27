@@ -209,7 +209,7 @@ class EmbeddingService:
         if genai is None or not settings.GEMINI_API_KEY:
             raise RuntimeError("Gemini API key not configured for text-embedding-004.")
         
-        genai.configure(api_key=settings.GEMINI_API_KEY)
+        genai.configure(api_key=settings.GEMINI_API_KEY, transport="rest")
         results = []
         for text in texts:
             response = genai.embed_content(

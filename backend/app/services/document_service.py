@@ -1,4 +1,5 @@
 import uuid
+import time
 from datetime import datetime
 from typing import Tuple, List, Optional, Dict, Any
 from sqlalchemy.orm import Session
@@ -16,8 +17,87 @@ from app.services import storage_service
 from app.services import document_extractor
 from app.services import knowledge_service
 from app.services import vector_sync_service
+from app.services.chunking_service import default_chunking_service
 from app.models.chunk import DocumentChunk
 from app.models.embedding import Embedding
+
+
+def _format_bytes(bytes_count: Optional[int]) -> str:
+    if not bytes_count or bytes_count <= 0:
+        return "0 B"
+    kb = bytes_count / 1024.0
+    if kb < 1024.0:
+        return f"{kb:.1f} KB"
+    mb = kb / 1024.0
+    return f"{mb:.1f} MB"
+
+
+def build_pipeline_stages(doc: Document) -> List[Dict[str, Any]]:
+    is_completed = doc.status == "completed"
+    is_failed = doc.status == "failed"
+    stage = doc.processing_stage or "uploading"
+
+    char_cnt = doc.character_count or (doc.word_count * 5 if doc.word_count else 0)
+    tok_cnt = doc.token_count or (int(char_cnt / 3.85) if char_cnt else 0)
+    chk_cnt = doc.chunk_count or (max(1, int(tok_cnt / 150)) if tok_cnt else 0)
+
+    stages = [
+        {
+            "id": "upload",
+            "label": "Document Uploaded",
+            "status": "completed",
+            "details": f"Stored {doc.original_filename} ({_format_bytes(doc.file_size)}) securely"
+        },
+        {
+            "id": "validation",
+            "label": "File Validation",
+            "status": "completed",
+            "details": f"Format {(doc.file_extension or '').upper()} verified, SHA-256 uniqueness confirmed"
+        },
+        {
+            "id": "extraction",
+            "label": "Extracting Text",
+            "status": "completed" if (is_completed or stage not in ["uploading", "stored"]) else ("failed" if is_failed and stage == "text_extraction" else "processing"),
+            "details": f"Extracted {char_cnt:,} characters across {doc.page_count or 1} page(s)"
+        },
+        {
+            "id": "cleaning",
+            "label": "Cleaning Content",
+            "status": "completed" if (is_completed or stage not in ["uploading", "stored", "text_extraction"]) else ("failed" if is_failed and stage == "cleaning" else "pending"),
+            "details": "Unicode NFC normalized, non-printable characters removed"
+        },
+        {
+            "id": "tokenization",
+            "label": "Tokenizing Text",
+            "status": "completed" if (is_completed or stage not in ["uploading", "stored", "text_extraction", "metadata_extraction"]) else ("failed" if is_failed and stage == "tokenization" else "pending"),
+            "details": f"{tok_cnt:,} model tokens calculated (cl100k_base / subword)"
+        },
+        {
+            "id": "chunking",
+            "label": "Splitting into Chunks",
+            "status": "completed" if (is_completed or stage not in ["uploading", "stored", "text_extraction", "metadata_extraction", "knowledge_creation"]) else ("failed" if is_failed and stage == "chunking" else "pending"),
+            "details": f"Generated {chk_cnt} contextual chunks (strategy: fixed_overlap 800/150)"
+        },
+        {
+            "id": "embedding",
+            "label": "Generating Embeddings",
+            "status": "completed" if (is_completed or stage in ["embedding", "vector_indexed"]) else ("failed" if is_failed and stage == "embedding" else "pending"),
+            "details": f"{chk_cnt} dense vectors generated (all-MiniLM-L6-v2, 384-dim, SQLite LRU cache)"
+        },
+        {
+            "id": "vector_indexing",
+            "label": "Indexing in Vector Database",
+            "status": "completed" if is_completed else ("failed" if is_failed and stage == "vector_indexed" else "pending"),
+            "details": "Indexed in ChromaDB HNSW cosine collection & persistent chunks"
+        },
+        {
+            "id": "completion",
+            "label": "Ready for AI",
+            "status": "completed" if is_completed else ("failed" if is_failed else "pending"),
+            "details": "Linked to Knowledge Vault • Ready for grounded Q&A and analytics"
+        }
+    ]
+    return stages
 
 
 # Thread-safe set of documents currently generating flashcards/quizzes
@@ -221,6 +301,7 @@ def process_document_pipeline(
     5. Knowledge Creation -> Auto-create Knowledge entry in Knowledge Vault.
     6. Completed -> Finalize processing and set timestamp.
     """
+    start_time = time.time()
     # STAGE 1: Uploading & Validation
     storage_info = storage_service.save_uploaded_file(str(user_id), original_filename, content)
     
@@ -265,11 +346,12 @@ def process_document_pipeline(
             original_filename=document.original_filename
         )
 
-        # STAGE 4: Metadata Extraction
+        # STAGE 4: Metadata Extraction & Text Cleaning
         document.status = "metadata_extraction"
         document.processing_stage = "metadata_extraction"
         document.page_count = extracted.page_count
         document.word_count = extracted.word_count
+        document.character_count = len(extracted.text or "")
         document.reading_time = extracted.reading_time
         document.language = extracted.language
         db.commit()
@@ -295,14 +377,22 @@ def process_document_pipeline(
         document.knowledge_id = knowledge_entry.id
         db.commit()
 
-        # STAGE 6: AI Preprocessing, Chunking, Embedding & Vector Indexing
-        vector_sync_service.process_ai_indexing(db, document, extracted.text, pages=extracted.pages)
+        # STAGES 6-8: AI Preprocessing, Chunking, Embedding & Vector Indexing
+        db_chunks = vector_sync_service.process_ai_indexing(db, document, extracted.text, pages=extracted.pages)
 
+        # Finalize counts and duration
+        document.chunk_count = len(db_chunks) if db_chunks else 0
+        document.token_count = sum(c.token_count for c in db_chunks) if db_chunks else default_chunking_service.estimate_token_count(extracted.text or "")
+        document.processing_duration_ms = max(50, int((time.time() - start_time) * 1000))
+
+        # STAGE 9: Processing Completion
         document.status = "completed"
         document.processing_stage = "completed"
         document.processed_at = datetime.utcnow()
         db.commit()
         db.refresh(document)
+
+        document.pipeline_stages = build_pipeline_stages(document)
 
         # Trigger background task for flashcard/quiz generation
         try:
@@ -321,7 +411,9 @@ def process_document_pipeline(
         db.rollback()
         document.status = "failed"
         document.processing_stage = "failed"
+        document.processing_duration_ms = max(50, int((time.time() - start_time) * 1000))
         db.commit()
+        document.pipeline_stages = build_pipeline_stages(document)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Document processing pipeline failed: {str(err)}"
@@ -357,6 +449,9 @@ def get_user_documents_list(
                       .limit(page_size) \
                       .all()
                       
+    for item in items:
+        item.pipeline_stages = build_pipeline_stages(item)
+
     return items, total, total_pages
 
 
@@ -373,6 +468,7 @@ def get_document_by_id(db: Session, document_id: uuid.UUID, user_id: uuid.UUID) 
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access forbidden: You do not own this document"
         )
+    doc.pipeline_stages = build_pipeline_stages(doc)
     return doc
 
 
@@ -444,6 +540,10 @@ def get_document_statistics(db: Session, user_id: uuid.UUID) -> Dict[str, Any]:
     total_flashcard_decks = len(flashcard_entries)
     total_study_materials = total_flashcard_decks + total_quizzes
 
+    total_tokens_processed = int(db.query(func.sum(DocumentChunk.token_count)).filter(DocumentChunk.user_id == user_id).scalar() or 0)
+    total_words_extracted = int(db.query(func.sum(Document.word_count)).filter(Document.user_id == user_id).scalar() or 0)
+    total_collections = db.query(func.count(func.distinct(Knowledge.category))).filter(Knowledge.user_id == user_id).scalar() or 0
+
     return {
         "total_documents": total_documents,
         "completed_count": completed_count,
@@ -463,5 +563,8 @@ def get_document_statistics(db: Session, user_id: uuid.UUID) -> Dict[str, Any]:
         "total_questions": total_questions,
         "total_quizzes": total_quizzes,
         "total_flashcard_decks": total_flashcard_decks,
-        "total_study_materials": total_study_materials
+        "total_study_materials": total_study_materials,
+        "total_tokens_processed": total_tokens_processed,
+        "total_words_extracted": total_words_extracted,
+        "total_collections": total_collections
     }

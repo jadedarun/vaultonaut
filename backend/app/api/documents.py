@@ -150,7 +150,12 @@ def get_document_status(
         processing_stage=doc.processing_stage,
         page_count=doc.page_count,
         word_count=doc.word_count,
-        processed_at=doc.processed_at
+        character_count=doc.character_count,
+        token_count=doc.token_count,
+        chunk_count=doc.chunk_count,
+        processing_duration_ms=doc.processing_duration_ms,
+        processed_at=doc.processed_at,
+        pipeline_stages=doc.pipeline_stages
     )
 
 

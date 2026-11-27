@@ -4,6 +4,14 @@ from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, ConfigDict
 
 
+class PipelineStageItem(BaseModel):
+    id: str
+    label: str
+    status: str  # pending | processing | completed | failed | unavailable
+    details: Optional[str] = None
+    duration_ms: Optional[int] = None
+
+
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -20,12 +28,17 @@ class DocumentResponse(BaseModel):
     checksum_sha256: str
     page_count: Optional[int] = None
     word_count: Optional[int] = None
+    character_count: Optional[int] = None
+    token_count: Optional[int] = None
+    chunk_count: Optional[int] = None
+    processing_duration_ms: Optional[int] = None
     reading_time: Optional[int] = None
     language: Optional[str] = None
     uploaded_at: datetime
     processed_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
+    pipeline_stages: Optional[List[PipelineStageItem]] = None
 
 
 class DocumentListResponse(BaseModel):
@@ -43,7 +56,12 @@ class DocumentStatusResponse(BaseModel):
     processing_stage: str
     page_count: Optional[int] = None
     word_count: Optional[int] = None
+    character_count: Optional[int] = None
+    token_count: Optional[int] = None
+    chunk_count: Optional[int] = None
+    processing_duration_ms: Optional[int] = None
     processed_at: Optional[datetime] = None
+    pipeline_stages: Optional[List[PipelineStageItem]] = None
 
 
 class DocumentStatisticsResponse(BaseModel):
@@ -66,3 +84,6 @@ class DocumentStatisticsResponse(BaseModel):
     total_quizzes: Optional[int] = 0
     total_flashcard_decks: Optional[int] = 0
     total_study_materials: Optional[int] = 0
+    total_tokens_processed: Optional[int] = 0
+    total_words_extracted: Optional[int] = 0
+    total_collections: Optional[int] = 0

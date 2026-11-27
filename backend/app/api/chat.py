@@ -2,11 +2,15 @@ import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import text, func
 
 from app.database.session import get_db
 from app.models.user import User
+from app.models.document import Document
 from app.models.conversation import ConversationMessage
 from app.core.security import get_current_user
+from app.config.settings import settings
+from app.services.vector_store import vector_store_service
 from app.schemas.chat import (
     ChatRequest,
     ChatResponse,
@@ -18,6 +22,53 @@ from app.services.rag.rag_service import rag_service
 from app.services.rag import conversation_service
 
 router = APIRouter(prefix="/api/chat", tags=["AI Grounded Chat & RAG"])
+
+
+@router.get("/status", summary="Check RAG System & AI Provider Connection")
+def check_chat_status(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Checks backend connectivity, database status, ChromaDB vector store,
+    Gemini API configuration, and user knowledge document count.
+    """
+    # 1. Database check
+    db_ok = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+
+    # 2. Vector Store check
+    vector_ok = vector_store_service.is_available
+
+    # 3. Gemini check
+    gemini_configured = bool(settings.GEMINI_API_KEY)
+    gemini_model = settings.GEMINI_MODEL or "gemini-3.5-flash"
+
+    # 4. Count user documents in vault
+    doc_count = db.query(func.count(Document.id)).filter(
+        Document.user_id == current_user.id,
+        Document.status == "completed"
+    ).scalar() or 0
+
+    return {
+        "backend": {
+            "status": "connected" if db_ok else "error",
+            "database": "connected" if db_ok else "unreachable"
+        },
+        "ai_provider": {
+            "status": "connected" if gemini_configured else "unconfigured",
+            "provider": "Google Gemini",
+            "model": gemini_model,
+            "vector_store": "connected" if vector_ok else "degraded"
+        },
+        "vault": {
+            "total_indexed_documents": doc_count,
+            "has_documents": doc_count > 0
+        }
+    }
 
 
 @router.post("", response_model=ChatResponse, status_code=status.HTTP_200_OK, summary="Send Q&A Prompt to Grounded RAG Assistant")

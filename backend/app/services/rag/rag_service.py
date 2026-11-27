@@ -87,6 +87,13 @@ class RAGService:
             top_k=effective_top_k,
             score_threshold=effective_threshold
         )
+        if not raw_chunks and effective_threshold and effective_threshold > 0.20:
+            raw_chunks = vector_store_service.similarity_query(
+                user_id=str(user_id),
+                query_embedding=query_vector,
+                top_k=effective_top_k,
+                score_threshold=0.20
+            )
         retrieval_latency_ms = round((time.time() - start_time) * 1000, 2)
 
         if not raw_chunks:
@@ -200,6 +207,13 @@ class RAGService:
             top_k=effective_top_k,
             score_threshold=effective_threshold
         )
+        if not raw_chunks and effective_threshold and effective_threshold > 0.20:
+            raw_chunks = vector_store_service.similarity_query(
+                user_id=str(user_id),
+                query_embedding=query_vector,
+                top_k=effective_top_k,
+                score_threshold=0.20
+            )
 
         # 5. Grounding Check: Insufficient Context Refusal
         if not raw_chunks:

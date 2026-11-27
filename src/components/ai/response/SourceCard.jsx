@@ -74,9 +74,32 @@ export default function SourceCard({ citation }) {
             whiteSpace: 'nowrap'
           }}
         >
-          Page {citation.page_num || citation.chunk_index + 1}
+          Page {citation.page_num || (citation.chunk_index !== undefined ? citation.chunk_index + 1 : 1)}
         </span>
       </div>
+
+      {citation.snippet && (
+        <div 
+          style={{
+            fontSize: '0.74rem',
+            color: 'var(--text-secondary)',
+            lineHeight: '1.4',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            background: 'rgba(255, 255, 255, 0.02)',
+            padding: '0.35rem 0.5rem',
+            borderRadius: '0.3rem',
+            borderLeft: '2px solid var(--color-arctic-1)',
+            fontStyle: 'italic'
+          }}
+          title={citation.snippet}
+        >
+          "{citation.snippet.trim()}"
+        </div>
+      )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.73rem', color: 'var(--text-muted)' }}>
         <span>Source Document Reference</span>

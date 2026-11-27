@@ -20,7 +20,19 @@ export const useAIWorkspace = () => {
 };
 
 export const AIWorkspaceProvider = ({ children }) => {
-  const { isOnline, connectionStatus, setConnectionStatus } = useChatStatus();
+  const { 
+    isOnline, 
+    checking: checkingConnection,
+    connectionStatus, 
+    setConnectionStatus,
+    backendConnected,
+    aiProviderConnected,
+    vectorStoreConnected,
+    hasDocuments,
+    connectionDetails,
+    connectionError,
+    checkConnection
+  } = useChatStatus();
   const { toasts, showToast, removeToast } = useToast();
   const { saveDraft, getDraft, clearDraft } = useDrafts();
   const { isStreaming, startStreaming, stopStreaming } = useStreaming();
@@ -201,21 +213,33 @@ export const AIWorkspaceProvider = ({ children }) => {
     showToast('New conversation started.', 'info');
   }, [createNewThread, updateThreadMessages, setConnectionStatus, showToast]);
 
+  const handleRetryAll = useCallback(() => {
+    checkConnection();
+    fetchConversations();
+  }, [checkConnection, fetchConversations]);
+
   return (
     <AIWorkspaceContext.Provider
       value={{
         isOnline,
+        checkingConnection,
         connectionStatus,
+        backendConnected,
+        aiProviderConnected,
+        vectorStoreConnected,
+        hasDocuments,
+        connectionDetails,
+        connectionError: connectionError || conversationError,
         conversations,
         filteredConversations,
         activeConversationId,
         activeConversation,
         messages,
-        loading: loadingConversations || loadingMessages,
+        loading: loadingConversations || loadingMessages || checkingConnection,
         sending,
         searchFilter,
         setSearchFilter,
-        error: conversationError,
+        error: connectionError || conversationError,
         selectedCitation,
         sidebarOpen,
         toasts,
@@ -234,7 +258,8 @@ export const AIWorkspaceProvider = ({ children }) => {
         deleteChat: handleDeleteThread,
         setSelectedCitation,
         setSidebarOpen,
-        retryLoad: fetchConversations
+        checkConnection,
+        retryLoad: handleRetryAll
       }}
     >
       {children}

@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.models.document import Document
 from app.models.knowledge import Knowledge
 from app.models.conversation import Conversation, ConversationMessage
+from app.models.chunk import DocumentChunk
+from app.models.embedding import Embedding
 from app.schemas.analytics import (
     OverviewMetrics,
     FileTypeCount,
@@ -19,6 +21,9 @@ from app.schemas.analytics import (
     ActivityEvent,
     LearningProgress,
     LearningInsight,
+    DocumentAnalytics,
+    KnowledgeAnalytics,
+    AIUsageAnalytics,
     AnalyticsOverviewResponse,
 )
 
@@ -472,9 +477,72 @@ class AnalyticsService:
             )
 
         # -------------------------------------------------------------
-        # 8. Learning Progress State
+        # 8. Precise Aggregations for Document, Knowledge & AI Analytics
         # -------------------------------------------------------------
-        has_data = (total_documents > 0 or total_conversations > 0 or total_study_materials > 0)
+        total_collections = db.query(func.count(func.distinct(Knowledge.category))).filter(Knowledge.user_id == user_id).scalar() or 0
+        total_tokens_processed = int(db.query(func.sum(DocumentChunk.token_count)).filter(DocumentChunk.user_id == user_id).scalar() or 0)
+        total_chunks_generated = db.query(func.count(DocumentChunk.id)).filter(DocumentChunk.user_id == user_id).scalar() or 0
+        total_embeddings_created = db.query(func.count(Embedding.id)).join(
+            DocumentChunk, Embedding.chunk_id == DocumentChunk.id
+        ).filter(DocumentChunk.user_id == user_id).scalar() or 0
+
+        failed_documents_count = sum(1 for d in all_user_docs if d.status == "failed")
+        success_rate = round((ai_ready_count / total_documents) * 100.0, 1) if total_documents > 0 else 0.0
+
+        durations = [d.processing_duration_ms / 1000.0 for d in all_user_docs if d.processing_duration_ms]
+        avg_duration_sec = round(sum(durations) / len(durations), 2) if durations else 0.0
+
+        pdf_count = sum(1 for d in all_user_docs if (d.file_extension or "").lower() == ".pdf")
+        docx_count = sum(1 for d in all_user_docs if (d.file_extension or "").lower() == ".docx")
+        txt_count = sum(1 for d in all_user_docs if (d.file_extension or "").lower() == ".txt")
+        md_count = sum(1 for d in all_user_docs if (d.file_extension or "").lower() == ".md")
+
+        cat_counts = db.query(Knowledge.category, func.count(Knowledge.id)).filter(
+            Knowledge.user_id == user_id
+        ).group_by(Knowledge.category).all()
+        total_cat_items = sum(c[1] for c in cat_counts) if cat_counts else 0
+        collection_distribution: List[FileTypeCount] = [
+            FileTypeCount(
+                extension=c[0] or "General",
+                count=c[1],
+                percentage=round((c[1] / total_cat_items) * 100.0, 1) if total_cat_items > 0 else 0.0
+            )
+            for c in cat_counts
+        ]
+
+        most_active_collections = [c[0] for c in sorted(cat_counts, key=lambda x: x[1], reverse=True)[:5]]
+
+        document_analytics = DocumentAnalytics(
+            documents_uploaded_over_time=daily_activity,
+            pdf_count=pdf_count,
+            docx_count=docx_count,
+            txt_count=txt_count,
+            md_count=md_count,
+            file_type_distribution=file_type_distribution,
+            processing_success_rate=success_rate,
+            failed_documents_count=failed_documents_count,
+            average_processing_duration_sec=avg_duration_sec,
+            total_indexed_documents=ai_ready_count
+        )
+
+        knowledge_analytics = KnowledgeAnalytics(
+            knowledge_growth_over_time=daily_activity,
+            recent_documents=recent_documents,
+            most_frequently_accessed=most_studied,
+            collection_distribution=collection_distribution
+        )
+
+        ai_usage_analytics = AIUsageAnalytics(
+            total_conversations=total_conversations,
+            total_questions_asked=total_questions_asked,
+            most_active_collections=most_active_collections,
+            ai_usage_over_time=daily_activity
+        )
+
+        # -------------------------------------------------------------
+        # 9. Learning Progress State
+        # -------------------------------------------------------------
+        has_data = total_documents > 0
         learning_progress = LearningProgress(
             quizzes_available=quizzes_count,
             total_quiz_questions=total_quiz_questions,
@@ -489,15 +557,23 @@ class AnalyticsService:
             has_data=has_data,
             overview=OverviewMetrics(
                 total_documents=total_documents,
-                ai_ready_documents=ai_ready_count,
+                total_collections=total_collections,
+                total_words_extracted=total_words,
+                total_tokens_processed=total_tokens_processed,
+                total_chunks_generated=total_chunks_generated,
+                total_embeddings_created=total_embeddings_created,
                 total_conversations=total_conversations,
                 total_questions_asked=total_questions_asked,
+                ai_ready_documents=ai_ready_count,
                 total_study_materials=total_study_materials,
                 flashcard_decks=flashcard_decks,
                 total_flashcards=total_flashcards,
                 quizzes_count=quizzes_count,
                 total_quiz_questions=total_quiz_questions
             ),
+            document_analytics=document_analytics,
+            knowledge_analytics=knowledge_analytics,
+            ai_usage_analytics=ai_usage_analytics,
             knowledge_library=KnowledgeLibraryAnalysis(
                 total_documents=total_documents,
                 ai_ready_count=ai_ready_count,

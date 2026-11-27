@@ -81,6 +81,22 @@ class Document(Base):
         Integer,
         nullable=True
     )
+    token_count: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        nullable=True
+    )
+    character_count: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        nullable=True
+    )
+    chunk_count: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        nullable=True
+    )
+    processing_duration_ms: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        nullable=True
+    )
     reading_time: Mapped[Optional[int]] = mapped_column(
         Integer,
         nullable=True

@@ -6,14 +6,20 @@ from pydantic import BaseModel, ConfigDict
 
 class OverviewMetrics(BaseModel):
     total_documents: int
-    ai_ready_documents: int
+    total_collections: int
+    total_words_extracted: int
+    total_tokens_processed: int
+    total_chunks_generated: int
+    total_embeddings_created: int
     total_conversations: int
     total_questions_asked: int
-    total_study_materials: int
-    flashcard_decks: int
-    total_flashcards: int
-    quizzes_count: int
-    total_quiz_questions: int
+
+    ai_ready_documents: Optional[int] = 0
+    total_study_materials: Optional[int] = 0
+    flashcard_decks: Optional[int] = 0
+    total_flashcards: Optional[int] = 0
+    quizzes_count: Optional[int] = 0
+    total_quiz_questions: Optional[int] = 0
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -99,13 +105,43 @@ class LearningInsight(BaseModel):
     type: str
 
 
+class DocumentAnalytics(BaseModel):
+    documents_uploaded_over_time: List[DailyActivityPoint]
+    pdf_count: int
+    docx_count: int
+    txt_count: int
+    md_count: int
+    file_type_distribution: List[FileTypeCount]
+    processing_success_rate: float
+    failed_documents_count: int
+    average_processing_duration_sec: float
+    total_indexed_documents: int
+
+
+class KnowledgeAnalytics(BaseModel):
+    knowledge_growth_over_time: List[DailyActivityPoint]
+    recent_documents: List[RecentDocumentItem]
+    most_frequently_accessed: List[MostStudiedItem]
+    collection_distribution: List[FileTypeCount]
+
+
+class AIUsageAnalytics(BaseModel):
+    total_conversations: int
+    total_questions_asked: int
+    most_active_collections: List[str]
+    ai_usage_over_time: List[DailyActivityPoint]
+
+
 class AnalyticsOverviewResponse(BaseModel):
     time_range: str
     has_data: bool
     overview: OverviewMetrics
-    knowledge_library: KnowledgeLibraryAnalysis
-    study_activity: StudyActivity
-    most_studied: List[MostStudiedItem]
-    learning_progress: LearningProgress
-    recent_activity: List[ActivityEvent]
-    insights: List[LearningInsight]
+    document_analytics: Optional[DocumentAnalytics] = None
+    knowledge_analytics: Optional[KnowledgeAnalytics] = None
+    ai_usage_analytics: Optional[AIUsageAnalytics] = None
+    knowledge_library: Optional[KnowledgeLibraryAnalysis] = None
+    study_activity: Optional[StudyActivity] = None
+    most_studied: Optional[List[MostStudiedItem]] = None
+    learning_progress: Optional[LearningProgress] = None
+    recent_activity: Optional[List[ActivityEvent]] = None
+    insights: Optional[List[LearningInsight]] = None

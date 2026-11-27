@@ -66,40 +66,91 @@ export const DocumentProvider = ({ children }) => {
 
   const uploadFile = async (file) => {
     const taskId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const ext = '.' + file.name.split('.').pop().toLowerCase();
     const newTask = {
       id: taskId,
+      file: file,
       name: file.name,
+      extension: ext,
       size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
-      progress: 25,
+      uploadedAt: new Date().toISOString(),
+      progress: 15,
       stage: 'Uploading file...',
+      stageIndex: 0,
       status: 'uploading',
-      error: null
+      error: null,
+      chunk_count: null,
+      token_count: null,
+      character_count: null,
+      processing_duration_ms: null,
+      pipeline_stages: null
     };
 
     setUploadQueue(prev => [newTask, ...prev]);
 
+    // Progressive stage simulation while upload and extraction is running on the backend
+    const stageTimer1 = setTimeout(() => {
+      setUploadQueue(prev => prev.map(t => t.id === taskId && t.status === 'uploading' ? {
+        ...t,
+        progress: 35,
+        stage: 'Validating format & SHA-256...',
+        stageIndex: 1
+      } : t));
+    }, 400);
+
+    const stageTimer2 = setTimeout(() => {
+      setUploadQueue(prev => prev.map(t => t.id === taskId && t.status === 'uploading' ? {
+        ...t,
+        progress: 60,
+        stage: 'Extracting text & page layout...',
+        stageIndex: 2
+      } : t));
+    }, 1200);
+
+    const stageTimer3 = setTimeout(() => {
+      setUploadQueue(prev => prev.map(t => t.id === taskId && t.status === 'uploading' ? {
+        ...t,
+        progress: 80,
+        stage: 'Chunking & vector indexing in ChromaDB...',
+        stageIndex: 5
+      } : t));
+    }, 2400);
+
     try {
-      setUploadQueue(prev => prev.map(t => t.id === taskId ? { ...t, progress: 50, stage: 'Extracting text & metadata...' } : t));
-      
       const doc = await documentAPI.uploadDocument(file);
+
+      clearTimeout(stageTimer1);
+      clearTimeout(stageTimer2);
+      clearTimeout(stageTimer3);
 
       setUploadQueue(prev => prev.map(t => t.id === taskId ? {
         ...t,
         progress: 100,
-        stage: 'Completed & Indexed in Knowledge Vault',
+        stage: 'Ready for AI Workspace',
+        stageIndex: 8,
         status: 'completed',
         docId: doc.id,
-        knowledgeId: doc.knowledge_id
+        knowledgeId: doc.knowledge_id,
+        chunk_count: doc.chunk_count,
+        token_count: doc.token_count,
+        character_count: doc.character_count,
+        processing_duration_ms: doc.processing_duration_ms,
+        pipeline_stages: doc.pipeline_stages,
+        doc: doc
       } : t));
 
       setDocuments(prev => [doc, ...prev]);
       setTotal(prev => prev + 1);
       fetchStats();
-      // Sync Knowledge Vault state automatically!
+      // Sync Knowledge Vault state automatically
       fetchKnowledge();
       return doc;
     } catch (err) {
-      const errMsg = err.response?.data?.message || err.message || 'Upload failed';
+      clearTimeout(stageTimer1);
+      clearTimeout(stageTimer2);
+      clearTimeout(stageTimer3);
+
+      const errMsg = err.response?.data?.detail || err.response?.data?.message || err.message || 'Upload failed';
       setUploadQueue(prev => prev.map(t => t.id === taskId ? {
         ...t,
         progress: 100,
@@ -109,6 +160,16 @@ export const DocumentProvider = ({ children }) => {
       } : t));
       throw new Error(errMsg);
     }
+  };
+
+  const retryTask = async (taskId) => {
+    const task = uploadQueue.find(t => t.id === taskId);
+    if (!task || !task.file) return;
+
+    // Remove old failed task
+    setUploadQueue(prev => prev.filter(t => t.id !== taskId));
+    // Trigger fresh upload
+    return uploadFile(task.file);
   };
 
   const uploadBatch = async (filesList) => {
@@ -172,6 +233,7 @@ export const DocumentProvider = ({ children }) => {
       fetchStats,
       uploadFile,
       uploadBatch,
+      retryTask,
       removeDocument,
       downloadFile,
       cancelTask

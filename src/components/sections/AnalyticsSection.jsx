@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { 
   BarChart2, 
@@ -20,7 +20,14 @@ import {
   HardDrive, 
   Award,
   AlertCircle,
-  ExternalLink
+  ExternalLink,
+  Cpu,
+  Hash,
+  Database,
+  PieChart,
+  Activity,
+  FileCheck,
+  AlertTriangle
 } from 'lucide-react';
 import { getAnalyticsOverview } from '../../api/analytics';
 
@@ -41,7 +48,7 @@ export default function AnalyticsSection() {
       const data = await getAnalyticsOverview(range);
       setAnalytics(data);
     } catch (err) {
-      console.error('Failed to load user learning analytics:', err);
+      console.error('Failed to load user knowledge analytics:', err);
       setError('Could not load your analytics. Please verify your connection.');
     } finally {
       setLoading(false);
@@ -100,9 +107,9 @@ export default function AnalyticsSection() {
             margin: '0 auto 1.2rem auto' 
           }} 
         />
-        <h3 style={{ margin: 0, color: 'var(--color-arctic-1)' }}>Loading Your Learning Analytics</h3>
+        <h3 style={{ margin: 0, color: 'var(--color-arctic-1)' }}>Loading Knowledge Analytics</h3>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.5rem' }}>
-          Aggregating your vault documents, study conversations, and learning progress...
+          Aggregating your vault documents, extracted tokens, chunk vectors, and study activity...
         </p>
       </div>
     );
@@ -128,6 +135,9 @@ export default function AnalyticsSection() {
   const {
     has_data,
     overview,
+    document_analytics,
+    knowledge_analytics,
+    ai_usage_analytics,
     knowledge_library,
     study_activity,
     most_studied,
@@ -136,8 +146,8 @@ export default function AnalyticsSection() {
     insights
   } = analytics || {};
 
-  // Empty State for Brand New Users
-  if (!has_data) {
+  // Exact Empty State as requested when user has not uploaded any documents
+  if (!has_data || overview?.total_documents === 0) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -150,13 +160,13 @@ export default function AnalyticsSection() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
             <div>
               <span className="badge-tag" style={{ marginBottom: '0.4rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <TrendingUp size={12} /> Personal Learning & Knowledge Analytics
+                <TrendingUp size={12} /> Personal Knowledge & AI Analytics
               </span>
               <h1 style={{ fontSize: '1.8rem', fontWeight: 700, margin: '0.3rem 0', color: 'var(--color-arctic-1)' }}>
                 Analytics
               </h1>
               <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.95rem' }}>
-                Understand your knowledge, study activity, and learning progress.
+                Authentic insights based exclusively on your uploaded documents and real application activity.
               </p>
             </div>
             <button 
@@ -172,10 +182,10 @@ export default function AnalyticsSection() {
         </div>
 
         {/* Empty State Banner */}
-        <div className="glass-card" style={{ padding: '3.5rem 2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
+        <div className="glass-card" style={{ padding: '4rem 2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
           <div style={{ 
-            width: 64, 
-            height: 64, 
+            width: 68, 
+            height: 68, 
             borderRadius: '50%', 
             background: 'rgba(255, 255, 255, 0.05)', 
             border: '1px solid var(--glass-border)', 
@@ -184,27 +194,24 @@ export default function AnalyticsSection() {
             justifyContent: 'center',
             color: 'var(--color-arctic-1)'
           }}>
-            <BarChart2 size={32} />
+            <BarChart2 size={34} />
           </div>
 
-          <div style={{ maxWidth: 520 }}>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 600, color: 'var(--color-arctic-1)', margin: '0 0 0.6rem 0' }}>
-              Your learning analytics will appear here
+          <div style={{ maxWidth: 540 }}>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 600, color: 'var(--color-arctic-1)', margin: '0 0 0.6rem 0' }}>
+              No knowledge data yet
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6, margin: 0 }}>
-              Upload a document, start an AI study conversation, or generate study cards to begin building your personal knowledge and learning history.
+              Upload your first document to start building your knowledge analytics.
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center', marginTop: '0.5rem' }}>
-            <button className="btn-white-solid" onClick={() => navigate('/upload-center')}>
-              <Upload size={16} /> Upload Material
+            <button className="btn-white-solid" onClick={() => navigate('/upload-center')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Upload size={16} /> Upload Document
             </button>
-            <button className="btn-white-outline" onClick={() => navigate('/ai-workspace')}>
-              <Send size={16} /> Start a Conversation
-            </button>
-            <button className="btn-white-outline" onClick={() => navigate('/learning-studio')}>
-              <GraduationCap size={16} /> Open Learning Studio
+            <button className="btn-white-outline" onClick={() => navigate('/knowledge-vault')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <BookOpen size={16} /> Open Knowledge Vault
             </button>
           </div>
         </div>
@@ -213,7 +220,7 @@ export default function AnalyticsSection() {
   }
 
   // Calculate max daily activity for scaling SVG trend
-  const dailyPoints = study_activity?.daily_activity || [];
+  const dailyPoints = document_analytics?.documents_uploaded_over_time || study_activity?.daily_activity || [];
   const maxDailyQuestions = Math.max(...dailyPoints.map(p => p.questions), 1);
   const maxDailyDocs = Math.max(...dailyPoints.map(p => p.documents), 1);
   const maxActivityValue = Math.max(maxDailyQuestions, maxDailyDocs, 5);
@@ -231,13 +238,13 @@ export default function AnalyticsSection() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.2rem' }}>
           <div>
             <span className="badge-tag" style={{ marginBottom: '0.4rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-              <TrendingUp size={12} /> Personal Learning & Knowledge Analytics
+              <TrendingUp size={12} /> Real Knowledge & Activity Analytics
             </span>
             <h1 style={{ fontSize: '1.8rem', fontWeight: 700, margin: '0.3rem 0', color: 'var(--color-arctic-1)' }}>
-              Analytics
+              Analytics Dashboard
             </h1>
             <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.95rem' }}>
-              Understand your knowledge, study activity, and learning progress.
+              Grounded exclusively in your uploaded vault documents and real application interactions.
             </p>
           </div>
 
@@ -289,139 +296,308 @@ export default function AnalyticsSection() {
         </div>
       </div>
 
-      {/* 2. Overview Metrics Cards (Real DB Values) */}
-      <div style={{ 
-        display: 'grid', 
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', 
-        gap: '1.2rem' 
-      }}>
-        {/* Card 1: Documents */}
-        <div className="glass-card" style={{ padding: '1.4rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.8rem' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Documents</span>
-            <div style={{ color: 'var(--color-arctic-1)' }}><FileText size={18} /></div>
-          </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
-            {overview?.total_documents || 0}
-          </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-            Knowledge materials in your vault
-          </p>
-          <div style={{ marginTop: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: 'var(--color-arctic-2)' }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981', display: 'inline-block' }}></span>
-            {overview?.ai_ready_documents || 0} indexed & ready for study
-          </div>
+      {/* 2. The 8 Overview Cards (Exclusively Real Data from Database) */}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--color-arctic-1)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Activity size={18} className="logo-icon" /> Core Knowledge Metrics
+          </h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            8 verified application metrics
+          </span>
         </div>
 
-        {/* Card 2: Conversations */}
-        <div className="glass-card" style={{ padding: '1.4rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.8rem' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Conversations</span>
-            <div style={{ color: 'var(--color-arctic-1)' }}><MessageSquare size={18} /></div>
+        <div style={{ 
+          display: 'grid', 
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', 
+          gap: '1.1rem' 
+        }}>
+          {/* Card 1: Total Documents */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Documents</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><FileText size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {overview?.total_documents || 0}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              {overview?.ai_ready_documents || 0} indexed & AI ready
+            </p>
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
-            {overview?.total_conversations || 0}
-          </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-            AI study conversations
-          </p>
-          <div style={{ marginTop: '0.8rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            Across all saved learning sessions
-          </div>
-        </div>
 
-        {/* Card 3: Study Materials */}
-        <div className="glass-card" style={{ padding: '1.4rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.8rem' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Study Materials</span>
-            <div style={{ color: 'var(--color-arctic-1)' }}><Layers size={18} /></div>
+          {/* Card 2: Total Collections */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Collections</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><Layers size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {overview?.total_collections || 0}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              Categories in Knowledge Vault
+            </p>
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
-            {overview?.total_study_materials || 0}
-          </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-            Flashcards and quizzes generated
-          </p>
-          <div style={{ marginTop: '0.8rem', fontSize: '0.75rem', color: 'var(--color-arctic-2)' }}>
-            {overview?.total_flashcards || 0} cards • {overview?.total_quiz_questions || 0} quiz items
-          </div>
-        </div>
 
-        {/* Card 4: Questions Asked */}
-        <div className="glass-card" style={{ padding: '1.4rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.8rem' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Questions Asked</span>
-            <div style={{ color: 'var(--color-arctic-1)' }}><Send size={18} /></div>
+          {/* Card 3: Total Words Extracted */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Words Extracted</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><FileCheck size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {(overview?.total_words_extracted || 0).toLocaleString()}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              Normalized text words in vault
+            </p>
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
-            {overview?.total_questions_asked || 0}
+
+          {/* Card 4: Total Tokens Processed */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Tokens Processed</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><Cpu size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {(overview?.total_tokens_processed || 0).toLocaleString()}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              tiktoken cl100k_base count
+            </p>
           </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-            Questions asked across your sessions
-          </p>
-          <div style={{ marginTop: '0.8rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            {study_activity?.period_questions || 0} asked in this {timeRange}
+
+          {/* Card 5: Total Chunks Generated */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Chunks Generated</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><Hash size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {(overview?.total_chunks_generated || 0).toLocaleString()}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              Sliding semantic chunks
+            </p>
+          </div>
+
+          {/* Card 6: Total Embeddings Created */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Embeddings Created</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><Database size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {(overview?.total_embeddings_created || 0).toLocaleString()}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              384-dim dense vectors in ChromaDB
+            </p>
+          </div>
+
+          {/* Card 7: Total AI Conversations */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total AI Conversations</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><MessageSquare size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {overview?.total_conversations || 0}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              Saved study chat sessions
+            </p>
+          </div>
+
+          {/* Card 8: Total Questions Asked */}
+          <div className="glass-card" style={{ padding: '1.3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Questions Asked</span>
+              <div style={{ color: 'var(--color-arctic-1)' }}><Send size={18} /></div>
+            </div>
+            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
+              {overview?.total_questions_asked || 0}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
+              Inquiries submitted to Gemini
+            </p>
           </div>
         </div>
       </div>
 
-      {/* 3. Personal Learning Insights (Deterministic factual insights) */}
-      {insights && insights.length > 0 && (
-        <div className="glass-card" style={{ padding: '1.8rem 2rem' }}>
-          <div className="card-header-row" style={{ marginBottom: '1rem' }}>
+      {/* 3. Section B: Document Analytics */}
+      <div className="glass-card" style={{ padding: '1.8rem 2rem' }}>
+        <div className="card-header-row" style={{ marginBottom: '1.2rem' }}>
+          <div>
             <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.15rem' }}>
-              <Sparkles size={18} className="logo-icon" /> Learning Insights
+              <FileText size={18} className="logo-icon" /> Document Analytics
             </h2>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Based on your actual library & study history
+            <p className="card-desc" style={{ marginTop: '0.3rem' }}>
+              Ingestion throughput, format distribution, success rates, and pipeline performance.
+            </p>
+          </div>
+          <button 
+            className="btn-white-outline" 
+            onClick={() => navigate('/upload-center')}
+            style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}
+          >
+            Upload Center <ChevronRight size={14} />
+          </button>
+        </div>
+
+        {/* Quick Document KPI Row */}
+        <div style={{ 
+          display: 'grid', 
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', 
+          gap: '1rem', 
+          marginBottom: '1.5rem' 
+        }}>
+          <div style={{ background: 'var(--input-bg)', padding: '1rem', borderRadius: '0.5rem', border: '1px solid var(--glass-border)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Processing Success Rate</span>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#10b981', marginTop: '0.2rem' }}>
+              {document_analytics?.processing_success_rate ?? 100}%
+            </div>
+          </div>
+          <div style={{ background: 'var(--input-bg)', padding: '1rem', borderRadius: '0.5rem', border: '1px solid var(--glass-border)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Failed Documents</span>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: (document_analytics?.failed_documents_count || 0) > 0 ? '#f87171' : 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
+              {document_analytics?.failed_documents_count || 0}
+            </div>
+          </div>
+          <div style={{ background: 'var(--input-bg)', padding: '1rem', borderRadius: '0.5rem', border: '1px solid var(--glass-border)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Avg Pipeline Duration</span>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
+              {document_analytics?.average_processing_duration_sec ?? 0}s
+            </div>
+          </div>
+          <div style={{ background: 'var(--input-bg)', padding: '1rem', borderRadius: '0.5rem', border: '1px solid var(--glass-border)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total Indexed Documents</span>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
+              {document_analytics?.total_indexed_documents || 0}
+            </div>
+          </div>
+        </div>
+
+        {/* Format Distribution (PDF vs DOCX vs TXT vs MD) */}
+        <div style={{ marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
+              PDF vs DOCX vs Text Formats
+            </span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {overview?.total_documents || 0} total files
             </span>
           </div>
 
-          <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', 
-            gap: '1rem' 
-          }}>
-            {insights.map(ins => (
-              <div 
-                key={ins.id}
-                style={{ 
-                  background: 'var(--input-bg)', 
-                  padding: '1.1rem 1.2rem', 
-                  borderRadius: '0.6rem', 
-                  border: '1px solid var(--glass-border)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.4rem'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <div style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    background: ins.type === 'success' ? '#10b981' : ins.type === 'highlight' ? 'var(--color-arctic-1)' : 'var(--color-arctic-4)'
-                  }}></div>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
-                    {ins.title}
+          <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
+            {[
+              { label: 'PDF', count: document_analytics?.pdf_count || 0, color: '#f87171' },
+              { label: 'DOCX', count: document_analytics?.docx_count || 0, color: '#60a5fa' },
+              { label: 'TXT', count: document_analytics?.txt_count || 0, color: '#34d399' },
+              { label: 'MD', count: document_analytics?.md_count || 0, color: '#fbbf24' }
+            ].map(f => {
+              const pct = overview?.total_documents > 0 ? Math.round((f.count / overview.total_documents) * 100) : 0;
+              return (
+                <div 
+                  key={f.label} 
+                  style={{ 
+                    flex: '1 1 120px', 
+                    background: 'var(--input-bg)', 
+                    padding: '0.7rem 0.9rem', 
+                    borderRadius: '0.4rem', 
+                    border: '1px solid var(--glass-border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: f.color }}></span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>{f.label}</span>
+                  </div>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
+                    {f.count} ({pct}%)
                   </span>
                 </div>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                  {ins.text}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
-      )}
 
-      {/* 4. Two-Column Layout: Knowledge Library & AI Study Activity */}
+        {/* Documents Uploaded Over Time Chart */}
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
+              Documents Uploaded Over Time
+            </span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              Daily upload volume
+            </span>
+          </div>
+
+          {dailyPoints.length > 0 ? (
+            <div style={{ 
+              background: 'var(--input-bg)', 
+              padding: '1.2rem 1rem 0.8rem 1rem', 
+              borderRadius: '0.6rem', 
+              border: '1px solid var(--glass-border)' 
+            }}>
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'flex-end', 
+                gap: timeRange === '7d' ? '12px' : '4px', 
+                height: 110, 
+                paddingBottom: '0.4rem', 
+                borderBottom: '1px solid var(--glass-border)' 
+              }}>
+                {dailyPoints.map(p => {
+                  const dHeight = Math.max(Math.round((p.documents / maxActivityValue) * 100), p.documents > 0 ? 12 : 2);
+                  return (
+                    <div 
+                      key={p.date} 
+                      style={{ 
+                        flex: 1, 
+                        display: 'flex', 
+                        flexDirection: 'column', 
+                        alignItems: 'center', 
+                        height: '100%', 
+                        justifyContent: 'flex-end' 
+                      }}
+                      title={`${p.label}: ${p.documents} documents uploaded`}
+                    >
+                      <div 
+                        style={{ 
+                          width: timeRange === '7d' ? 20 : 6, 
+                          height: `${dHeight}%`, 
+                          background: p.documents > 0 ? 'var(--color-arctic-1)' : 'rgba(255,255,255,0.04)', 
+                          borderRadius: '2px 2px 0 0' 
+                        }} 
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                <span>{dailyPoints[0]?.label}</span>
+                {dailyPoints.length > 2 && <span>{dailyPoints[Math.floor(dailyPoints.length / 2)]?.label}</span>}
+                <span>{dailyPoints[dailyPoints.length - 1]?.label}</span>
+              </div>
+            </div>
+          ) : (
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>No upload activity recorded in this period.</p>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Section C & D: Knowledge Analytics & AI Usage Analytics (Two Columns) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
-        {/* Knowledge Library Analysis */}
+        {/* Knowledge Analytics */}
         <div className="glass-card" style={{ padding: '1.8rem', display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
           <div className="card-header-row">
             <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.1rem' }}>
-              <BookOpen size={18} className="logo-icon" /> Knowledge Library Analysis
+              <BookOpen size={18} className="logo-icon" /> Knowledge Analytics
             </h2>
             <button 
               className="btn-white-outline" 
@@ -432,15 +608,15 @@ export default function AnalyticsSection() {
             </button>
           </div>
 
-          {/* Quick Metrics Bar */}
+          {/* Quick Metrics */}
           <div style={{ 
             display: 'grid', 
             gridTemplateColumns: 'repeat(3, 1fr)', 
             gap: '0.8rem', 
             background: 'var(--input-bg)', 
             padding: '1rem', 
-            borderRadius: '0.6rem',
-            border: '1px solid var(--glass-border)'
+            borderRadius: '0.6rem', 
+            border: '1px solid var(--glass-border)' 
           }}>
             <div>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Storage</span>
@@ -462,46 +638,15 @@ export default function AnalyticsSection() {
             </div>
           </div>
 
-          {/* Document Types Distribution */}
+          {/* Collection Distribution */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
-                Document Format Distribution
-              </span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                {knowledge_library?.total_documents || 0} total files
-              </span>
-            </div>
-
-            {knowledge_library?.file_type_distribution && knowledge_library.file_type_distribution.length > 0 ? (
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)', display: 'block', marginBottom: '0.6rem' }}>
+              Collection Distribution
+            </span>
+            {knowledge_analytics?.collection_distribution && knowledge_analytics.collection_distribution.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {/* Proportional Stacked Bar */}
-                <div style={{ 
-                  height: 10, 
-                  borderRadius: 5, 
-                  display: 'flex', 
-                  overflow: 'hidden', 
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid var(--glass-border)'
-                }}>
-                  {knowledge_library.file_type_distribution.map((item, idx) => {
-                    const colors = ['#ffffff', '#a1a1aa', '#71717a', '#3f3f46'];
-                    return (
-                      <div 
-                        key={item.extension}
-                        title={`${item.extension}: ${item.count} files (${item.percentage}%)`}
-                        style={{ 
-                          width: `${item.percentage}%`, 
-                          background: colors[idx % colors.length] 
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-
-                {/* Legend Chips */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginTop: '0.4rem' }}>
-                  {knowledge_library.file_type_distribution.map(item => (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {knowledge_analytics.collection_distribution.map(item => (
                     <div 
                       key={item.extension}
                       style={{ 
@@ -516,24 +661,24 @@ export default function AnalyticsSection() {
                       }}
                     >
                       <span style={{ fontWeight: 600, color: 'var(--color-arctic-1)' }}>{item.extension}</span>
-                      <span style={{ color: 'var(--text-secondary)' }}>{item.count} ({item.percentage}%)</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{item.count} items</span>
                     </div>
                   ))}
                 </div>
               </div>
             ) : (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>No file formats recorded.</p>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>No collection categories recorded.</p>
             )}
           </div>
 
-          {/* Recently Uploaded Documents */}
+          {/* Most Recently Uploaded Documents */}
           <div>
             <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)', display: 'block', marginBottom: '0.6rem' }}>
-              Recently Added to Vault
+              Recently Uploaded Documents
             </span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {knowledge_library?.recent_documents && knowledge_library.recent_documents.length > 0 ? (
-                knowledge_library.recent_documents.map(doc => (
+              {knowledge_analytics?.recent_documents && knowledge_analytics.recent_documents.length > 0 ? (
+                knowledge_analytics.recent_documents.map(doc => (
                   <div 
                     key={doc.id}
                     onClick={() => navigate('/knowledge-vault')}
@@ -545,8 +690,7 @@ export default function AnalyticsSection() {
                       background: 'var(--input-bg)', 
                       borderRadius: '0.45rem',
                       border: '1px solid var(--glass-border)',
-                      cursor: 'pointer',
-                      transition: 'border-color 0.15s ease'
+                      cursor: 'pointer'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
@@ -571,163 +715,156 @@ export default function AnalyticsSection() {
           </div>
         </div>
 
-        {/* AI Study Activity & Trend */}
+        {/* AI Usage Analytics */}
         <div className="glass-card" style={{ padding: '1.8rem', display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
           <div className="card-header-row">
             <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.1rem' }}>
-              <BarChart2 size={18} className="logo-icon" /> AI Study Activity
+              <MessageSquare size={18} className="logo-icon" /> AI Usage Analytics
             </h2>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Period: {timeRange === '7d' ? 'Past 7 Days' : timeRange === '30d' ? 'Past 30 Days' : 'All Time'}
+              Period: {timeRange === '7d' ? '7 Days' : timeRange === '30d' ? '30 Days' : 'All Time'}
             </span>
           </div>
 
-          {/* Period Summary Pills */}
+          {/* AI Usage KPI Row */}
           <div style={{ 
             display: 'grid', 
-            gridTemplateColumns: 'repeat(3, 1fr)', 
+            gridTemplateColumns: 'repeat(2, 1fr)', 
             gap: '0.8rem', 
             background: 'var(--input-bg)', 
             padding: '1rem', 
-            borderRadius: '0.6rem',
-            border: '1px solid var(--glass-border)'
+            borderRadius: '0.6rem', 
+            border: '1px solid var(--glass-border)' 
           }}>
             <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Questions</span>
-              <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
-                {study_activity?.period_questions || 0}
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>AI Conversations</span>
+              <div style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
+                {ai_usage_analytics?.total_conversations || overview?.total_conversations || 0}
               </div>
             </div>
             <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Conversations</span>
-              <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
-                {study_activity?.period_conversations || 0}
-              </div>
-            </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Materials</span>
-              <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
-                {study_activity?.period_materials || 0}
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Questions Asked</span>
+              <div style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--color-arctic-1)', marginTop: '0.2rem' }}>
+                {ai_usage_analytics?.total_questions_asked || overview?.total_questions_asked || 0}
               </div>
             </div>
           </div>
 
-          {/* Daily Activity Chart (Clean SVG Histogram backed by real database timestamps) */}
+          {/* Most Active Knowledge Collections */}
+          <div>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)', display: 'block', marginBottom: '0.6rem' }}>
+              Most Active Knowledge Collections
+            </span>
+            {ai_usage_analytics?.most_active_collections && ai_usage_analytics.most_active_collections.length > 0 ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                {ai_usage_analytics.most_active_collections.map(c => (
+                  <span 
+                    key={c}
+                    className="badge-tag"
+                    style={{ fontSize: '0.8rem', padding: '0.3rem 0.7rem' }}
+                  >
+                    {c}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>All knowledge collections active.</p>
+            )}
+          </div>
+
+          {/* AI Usage Over Time (Questions Trend) */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
               <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
-                Activity Trend
+                Questions Asked Over Time
               </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', fontSize: '0.75rem' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--text-secondary)' }}>
-                  <span style={{ width: 8, height: 8, background: 'var(--color-arctic-1)', borderRadius: 2 }}></span>
-                  Questions
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--text-muted)' }}>
-                  <span style={{ width: 8, height: 8, background: '#71717a', borderRadius: 2 }}></span>
-                  Documents
-                </span>
-              </div>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                AI activity trend
+              </span>
             </div>
 
             {dailyPoints.length > 0 ? (
               <div style={{ 
                 background: 'var(--input-bg)', 
                 padding: '1.2rem 1rem 0.8rem 1rem', 
-                borderRadius: '0.6rem',
-                border: '1px solid var(--glass-border)'
+                borderRadius: '0.6rem', 
+                border: '1px solid var(--glass-border)' 
               }}>
                 <div style={{ 
                   display: 'flex', 
                   alignItems: 'flex-end', 
                   gap: timeRange === '7d' ? '12px' : '4px', 
-                  height: 120,
-                  paddingBottom: '0.4rem',
-                  borderBottom: '1px solid var(--glass-border)'
+                  height: 110, 
+                  paddingBottom: '0.4rem', 
+                  borderBottom: '1px solid var(--glass-border)' 
                 }}>
                   {dailyPoints.map(p => {
-                    const qHeight = Math.max(Math.round((p.questions / maxActivityValue) * 100), p.questions > 0 ? 8 : 2);
-                    const dHeight = Math.max(Math.round((p.documents / maxActivityValue) * 100), p.documents > 0 ? 8 : 2);
-
+                    const qHeight = Math.max(Math.round((p.questions / maxActivityValue) * 100), p.questions > 0 ? 12 : 2);
                     return (
                       <div 
-                        key={p.date}
+                        key={p.date} 
                         style={{ 
                           flex: 1, 
                           display: 'flex', 
                           flexDirection: 'column', 
                           alignItems: 'center', 
                           height: '100%', 
-                          justifyContent: 'flex-end',
-                          gap: 2
+                          justifyContent: 'flex-end' 
                         }}
-                        title={`${p.label}: ${p.questions} questions, ${p.documents} docs, ${p.study_materials} materials`}
+                        title={`${p.label}: ${p.questions} questions submitted`}
                       >
-                        <div style={{ display: 'flex', gap: 2, alignItems: 'flex-end', width: '100%', justifyContent: 'center' }}>
-                          <div 
-                            style={{ 
-                              width: timeRange === '7d' ? 14 : 6, 
-                              height: `${qHeight}%`, 
-                              background: p.questions > 0 ? 'var(--color-arctic-1)' : 'rgba(255,255,255,0.06)',
-                              borderRadius: '2px 2px 0 0'
-                            }} 
-                          />
-                          <div 
-                            style={{ 
-                              width: timeRange === '7d' ? 14 : 6, 
-                              height: `${dHeight}%`, 
-                              background: p.documents > 0 ? '#71717a' : 'rgba(255,255,255,0.03)',
-                              borderRadius: '2px 2px 0 0'
-                            }} 
-                          />
-                        </div>
+                        <div 
+                          style={{ 
+                            width: timeRange === '7d' ? 20 : 6, 
+                            height: `${qHeight}%`, 
+                            background: p.questions > 0 ? 'var(--color-arctic-1)' : 'rgba(255,255,255,0.04)', 
+                            borderRadius: '2px 2px 0 0' 
+                          }} 
+                        />
                       </div>
                     );
                   })}
                 </div>
 
-                {/* X-Axis Date Labels */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                   <span>{dailyPoints[0]?.label}</span>
-                  {dailyPoints.length > 2 && (
-                    <span>{dailyPoints[Math.floor(dailyPoints.length / 2)]?.label}</span>
-                  )}
+                  {dailyPoints.length > 2 && <span>{dailyPoints[Math.floor(dailyPoints.length / 2)]?.label}</span>}
                   <span>{dailyPoints[dailyPoints.length - 1]?.label}</span>
                 </div>
               </div>
             ) : (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>No activity in this time window.</p>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>No questions recorded in this period.</p>
             )}
           </div>
 
-          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ marginTop: 'auto', paddingTop: '0.5rem' }}>
             <button 
               className="btn-white-solid" 
               onClick={() => navigate('/ai-workspace')}
               style={{ width: '100%', justifyContent: 'center' }}
             >
-              <Send size={16} /> Continue Study Conversation
+              <Send size={16} /> Open AI Workspace
             </button>
           </div>
         </div>
       </div>
 
-      {/* 5. Most Studied Knowledge (Real citations from user's AI conversations) */}
+      {/* 5. Most Frequently Accessed Documents */}
       <div className="glass-card" style={{ padding: '1.8rem 2rem' }}>
         <div className="card-header-row" style={{ marginBottom: '1rem' }}>
           <div>
             <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.15rem' }}>
-              <Award size={18} className="logo-icon" /> Most Studied Knowledge
+              <Award size={18} className="logo-icon" /> Most Frequently Accessed Documents
             </h2>
             <p className="card-desc" style={{ marginTop: '0.3rem' }}>
-              Documents and topics most frequently cited to answer your study questions.
+              Documents and knowledge references most frequently retrieved to ground AI answers.
             </p>
           </div>
         </div>
 
-        {most_studied && most_studied.length > 0 ? (
+        {knowledge_analytics?.most_frequently_accessed && knowledge_analytics.most_frequently_accessed.length > 0 ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-            {most_studied.map(item => (
+            {knowledge_analytics.most_frequently_accessed.map(item => (
               <div 
                 key={item.title}
                 style={{ 
@@ -770,132 +907,28 @@ export default function AnalyticsSection() {
                   </h4>
                   <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.3rem 0 0 0' }}>
                     {item.query_citations_count > 0 
-                      ? `Last cited: ${formatRelativeTime(item.last_studied_at)}`
-                      : 'Not yet queried in study chats'}
+                      ? `Last retrieved: ${formatRelativeTime(item.last_studied_at)}`
+                      : 'Not yet retrieved in conversations'}
                   </p>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: 'auto', paddingTop: '0.4rem', borderTop: '1px solid var(--glass-border)' }}>
-                  {item.has_flashcards && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--color-arctic-2)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <CheckCircle size={12} color="#10b981" /> Flashcards
-                    </span>
-                  )}
-                  {item.has_quiz && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--color-arctic-2)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <CheckCircle size={12} color="#10b981" /> Quiz
-                    </span>
-                  )}
-                  {!item.has_flashcards && !item.has_quiz && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      No study cards created
-                    </span>
-                  )}
                 </div>
               </div>
             ))}
           </div>
         ) : (
           <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0 }}>
-            No document queries recorded yet. Ask questions in the AI Workspace to track your most studied topics.
+            No document queries recorded yet. Ask questions in the AI Workspace to track your most accessed documents.
           </p>
         )}
       </div>
 
-      {/* 6. Learning Progress & Quiz Readiness */}
-      <div className="glass-card" style={{ padding: '1.8rem 2rem' }}>
-        <div className="card-header-row" style={{ marginBottom: '1.2rem' }}>
-          <div>
-            <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.15rem' }}>
-              <GraduationCap size={18} className="logo-icon" /> Learning Progress & Practice
-            </h2>
-            <p className="card-desc" style={{ marginTop: '0.3rem' }}>
-              Track self-assessment materials synthesized from your vault documents.
-            </p>
-          </div>
-          <button 
-            className="btn-white-solid" 
-            onClick={() => navigate('/learning-studio')}
-            style={{ padding: '0.45rem 0.9rem', fontSize: '0.85rem' }}
-          >
-            Open Learning Studio <ChevronRight size={14} />
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.2rem' }}>
-          {/* Flashcards Deck Status */}
-          <div style={{ 
-            background: 'var(--input-bg)', 
-            padding: '1.2rem', 
-            borderRadius: '0.6rem', 
-            border: '1px solid var(--glass-border)' 
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Layers size={16} /> Flashcard Decks
-              </span>
-              <span className="badge-tag" style={{ fontSize: '0.75rem' }}>
-                {learning_progress?.flashcard_decks || 0} decks
-              </span>
-            </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--color-arctic-1)', margin: '0.4rem 0' }}>
-              {learning_progress?.total_flashcards || 0} Cards
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>
-              Synthesized concept definitions ready for spaced repetition in the Learning Studio.
-            </p>
-          </div>
-
-          {/* Quiz Readiness Status */}
-          <div style={{ 
-            background: 'var(--input-bg)', 
-            padding: '1.2rem', 
-            borderRadius: '0.6rem', 
-            border: '1px solid var(--glass-border)' 
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <GraduationCap size={16} /> Practice Quizzes
-              </span>
-              <span className="badge-tag" style={{ fontSize: '0.75rem' }}>
-                {learning_progress?.quizzes_available || 0} quizzes
-              </span>
-            </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--color-arctic-1)', margin: '0.4rem 0' }}>
-              {learning_progress?.total_quiz_questions || 0} Questions
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>
-              Multiple-choice questions with AI-grounded explanations compiled from your vault.
-            </p>
-          </div>
-        </div>
-
-        {/* Honest learning progress state */}
-        <div style={{ 
-          marginTop: '1.2rem', 
-          background: 'rgba(255, 255, 255, 0.02)', 
-          border: '1px dashed var(--glass-border)', 
-          borderRadius: '0.5rem', 
-          padding: '0.9rem 1.2rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.8rem'
-        }}>
-          <Clock size={18} color="var(--color-arctic-4)" style={{ flexShrink: 0 }} />
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {learning_progress?.message || 'Learning progress and quiz mastery scores will appear as you complete study sessions in the Learning Studio.'}
-          </span>
-        </div>
-      </div>
-
-      {/* 7. Recent Activity Stream (Real timestamps and events from PostgreSQL) */}
+      {/* 6. Recent Application Activity Audit */}
       <div className="glass-card" style={{ padding: '1.8rem 2rem' }}>
         <div className="card-header-row" style={{ marginBottom: '1.2rem' }}>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.15rem' }}>
-            <Clock size={18} className="logo-icon" /> Recent Activity
+            <Clock size={18} className="logo-icon" /> Recent Activity Audit
           </h2>
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Chronological audit of vault and study events
+            Real chronological log of vault uploads, processing events, and conversations
           </span>
         </div>
 
@@ -936,7 +969,7 @@ export default function AnalyticsSection() {
                       height: 32, 
                       borderRadius: '50%', 
                       background: 'rgba(255, 255, 255, 0.05)', 
-                      border: '1px solid var(--glass-border)',
+                      border: '1px solid var(--glass-border)', 
                       display: 'flex', 
                       alignItems: 'center', 
                       justifyContent: 'center',

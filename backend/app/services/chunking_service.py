@@ -2,6 +2,12 @@ import re
 from typing import List, Dict, Any, Optional
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+try:
+    import tiktoken
+    _cl100k_encoder = tiktoken.get_encoding("cl100k_base")
+except Exception:
+    _cl100k_encoder = None
+
 DEFAULT_CHUNK_SIZE = 800
 DEFAULT_CHUNK_OVERLAP = 150
 
@@ -37,11 +43,21 @@ class ChunkingService:
         )
 
     def estimate_token_count(self, text: str) -> int:
-        """Estimates token count (approx. 4 characters per token or word count based)."""
+        """
+        Accurate model-dependent token count.
+        Uses OpenAI/Gemini BPE tokenization (cl100k_base) when available,
+        falling back to standard subword ratios rather than raw whitespace splitting.
+        """
         if not text:
             return 0
+        if _cl100k_encoder is not None:
+            try:
+                return len(_cl100k_encoder.encode(text, disallowed_special=()))
+            except Exception:
+                pass
+        # Model-dependent fallback: avg 3.8-4 chars/token for general English text
         words = text.split()
-        return max(len(words), len(text) // 4)
+        return max(len(words), int(len(text) / 3.85))
 
     def _extract_section_title(self, text: str, current_title: str = "") -> str:
         """Heuristically extracts section or markdown header from text snippet."""

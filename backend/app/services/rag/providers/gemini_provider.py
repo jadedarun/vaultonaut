@@ -18,9 +18,9 @@ class GeminiProvider(BaseLLMProvider):
 
         if genai is not None and self.api_key:
             try:
-                genai.configure(api_key=self.api_key)
+                genai.configure(api_key=self.api_key, transport="rest")
                 self._configured = True
-                logger.info(f"GeminiProvider initialized with model '{self.model_name}'.")
+                logger.info(f"GeminiProvider initialized with model '{self.model_name}' (REST transport).")
             except Exception as err:
                 logger.error(f"Failed to configure Gemini SDK: {err}")
 
@@ -47,7 +47,7 @@ class GeminiProvider(BaseLLMProvider):
             self.model_name = settings.GEMINI_MODEL or "gemini-1.5-flash"
             if genai is not None and self.api_key:
                 try:
-                    genai.configure(api_key=self.api_key)
+                    genai.configure(api_key=self.api_key, transport="rest")
                     self._configured = True
                 except Exception as err:
                     logger.error(f"Failed to configure Gemini SDK dynamically: {err}")
