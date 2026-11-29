@@ -53,44 +53,7 @@ Evaluated on the benchmark dataset:
 
 ---
 
-## System Architecture
 
-```mermaid
-flowchart TB
-    subgraph UI["Frontend Tier (React 19 + Vite)"]
-        Dashboard[RAG Evaluation & Experiments Hub]
-        Chat[AI Workspace & Grounded Chat]
-        Vault[Knowledge Vault & Ingestion Manager]
-    end
-
-    subgraph API["FastAPI Application Tier"]
-        EvalAPI["/api/eval (Benchmark & Experiments)"]
-        ChatAPI["/api/chat (Grounded RAG Pipeline)"]
-        DocAPI["/api/documents (Page-Aware Ingestion)"]
-    end
-
-    subgraph RAG["RAG & Ingestion Engine"]
-        Extractor[PyMuPDF / docx Page Extractor]
-        Chunker[Multi-Strategy Splitter]
-        Cache[(SQLite Embedding Cache)]
-        ST[SentenceTransformer all-MiniLM-L6-v2]
-        Chroma[(ChromaDB Cosine Index)]
-        Gate{Relevance Gate: Score >= threshold}
-        Gemini[Google Gemini 3.5 Flash]
-        Verifier[Grounding Attestation Verifier]
-    end
-
-    Dashboard --> EvalAPI
-    Chat --> ChatAPI
-    Vault --> DocAPI
-
-    DocAPI --> Extractor --> Chunker --> Cache --> ST --> Chroma
-    ChatAPI --> Cache --> ST --> Chroma --> Gate
-    Gate -- No --> Refusal["Safe Grounded Refusal"]
-    Gate -- Yes --> Gemini --> Verifier --> Chat
-```
-
----
 
 ## Technical Documentation
 
@@ -158,6 +121,3 @@ Open `http://localhost:5173` to access the Vaultonaut workspace.
 
 ---
 
-## License
-
-MIT License.
