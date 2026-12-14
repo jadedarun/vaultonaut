@@ -1,0 +1,41 @@
+.cipher-reveal {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: baseline;
+}
+
+.cipher-reveal__sizer {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  white-space: pre-wrap;
+}
+
+.cipher-reveal__visual {
+  grid-area: 1 / 1;
+  white-space: pre-wrap;
+  display: inline-block;
+  width: 100%;
+  text-align: inherit;
+}
+
+.cipher-reveal__char--decoded {
+  color: inherit;
+  transition: opacity 160ms ease-out;
+  opacity: 1;
+}
+
+.cipher-reveal__char--scrambling {
+  color: inherit;
+  opacity: 0.68;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cipher-reveal__char--decoded,
+  .cipher-reveal__char--scrambling {
+    transition: none;
+    opacity: 1;
+  }
+}

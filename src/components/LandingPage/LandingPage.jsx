@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import GradientLogo from '../GradientLogo/GradientLogo';
 import AuthenticationCard from '../AuthenticationCard/AuthenticationCard';
+import CipherReveal from '../CipherReveal/CipherReveal';
 import Prism from '../Prism/Prism';
 import './LandingPage.css';
 
@@ -35,9 +36,14 @@ export default function LandingPage({ onAuthenticate, isAuthenticating }) {
 
           <div className="landing-page__subtitle-group">
             <h2 className="landing-page__title">Your AI-Powered Second Brain</h2>
-            {/* Phase 1.2: React Bits Pro Cipher Reveal pending REACTBITS_LICENSE_KEY */}
             <p className="landing-page__tagline">
-              Elevate yourself
+              <CipherReveal
+                text="Elevate yourself"
+                duration={1650}
+                speed={42}
+                delay={150}
+                revealDirection="start"
+              />
             </p>
           </div>
         </motion.div>
