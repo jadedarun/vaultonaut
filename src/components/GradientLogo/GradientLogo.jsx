@@ -14,8 +14,9 @@ export default function GradientLogo({
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '14px',
-        padding: '10px 24px',
+        justifyContent: 'center',
+        gap: showIcon ? '14px' : '0px',
+        padding: showIcon ? '10px 24px' : '12px 30px',
         borderRadius: '24px',
         background: 'transparent',
         border: '2px solid transparent',

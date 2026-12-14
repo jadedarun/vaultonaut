@@ -67,6 +67,7 @@ export const AIWorkspaceProvider = ({ children }) => {
   const [lastUserPrompt, setLastUserPrompt] = useState('');
   const [selectedCitation, setSelectedCitation] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [userSentSeq, setUserSentSeq] = useState(0);
 
   // Sync messages when active thread changes
   useEffect(() => {
@@ -82,6 +83,7 @@ export const AIWorkspaceProvider = ({ children }) => {
 
     const userQuery = text.trim();
     setLastUserPrompt(userQuery);
+    setUserSentSeq((prev) => prev + 1);
     setSending(true);
     setConnectionStatus('Thinking');
 
@@ -89,9 +91,7 @@ export const AIWorkspaceProvider = ({ children }) => {
     const signal = startStreaming();
 
     // Clear draft for current thread
-    if (activeConversationId) {
-      clearDraft(activeConversationId);
-    }
+    clearDraft(activeConversationId || '__new__');
 
     const tempUserMsg = {
       id: 'temp-user-' + Date.now(),
@@ -107,12 +107,14 @@ export const AIWorkspaceProvider = ({ children }) => {
     try {
       const topK = parseInt(localStorage.getItem('vaultonaut_top_k')) || 5;
       const threshold = parseFloat(localStorage.getItem('vaultonaut_similarity_threshold')) || 0.45;
+      const responseStyle = localStorage.getItem('vaultonaut_response_style') || 'detailed';
 
       const response = await chatApi.sendMessage({
         query: userQuery,
         conversation_id: activeConversationId,
         top_k: topK,
-        similarity_threshold: threshold
+        similarity_threshold: threshold,
+        response_style: responseStyle
       }, { signal });
 
       if (response) {
@@ -127,6 +129,7 @@ export const AIWorkspaceProvider = ({ children }) => {
           retrieval_metadata: {
             citations: response.citations,
             retrieved_count: response.retrieved_count,
+            grounding_status: response.grounding_status,
             model_name: response.model_name,
             total_latency_ms: response.latency_ms?.total_latency_ms || 0
           },
@@ -144,20 +147,24 @@ export const AIWorkspaceProvider = ({ children }) => {
       }
     } catch (err) {
       if (err.name === 'CanceledError' || err.name === 'AbortError') {
-        showToast('AI response generation stopped by user.', 'info');
+        showToast('Response generation stopped.', 'info');
         setConnectionStatus('AI Ready');
       } else {
-        console.error('API execution failed:', err);
-        const errMsg = err.response?.data?.message || err.message || 'Unable to generate response.';
-        showToast(errMsg, 'error');
+        console.error('Chat request failed:', err);
+        const detail = err.response?.data?.message || err.response?.data?.detail;
+        const friendlyErr =
+          typeof detail === 'string' && detail.length < 180
+            ? detail
+            : 'Unable to generate a response right now. Please try again.';
+        showToast(friendlyErr, 'error');
 
         const failedAssistantMsg = {
           id: 'err-' + Date.now(),
           role: 'assistant',
-          content: `Unable to generate response. ${errMsg}`,
+          content: friendlyErr,
           status: 'failed',
           grounded: false,
-          retrieval_metadata: {},
+          retrieval_metadata: { grounding_status: 'ERROR' },
           created_at: new Date().toISOString()
         };
 
@@ -178,6 +185,45 @@ export const AIWorkspaceProvider = ({ children }) => {
       showToast('Regenerating response...', 'info');
     }
   }, [lastUserPrompt, messages, activeConversationId, updateThreadMessages, sendPrompt, showToast]);
+
+  const regenerateMessage = useCallback((assistantMessageId) => {
+    if (sending) return;
+    const idx = messages.findIndex((m) => m.id === assistantMessageId);
+    let targetPrompt = lastUserPrompt;
+    if (idx > 0) {
+      for (let i = idx - 1; i >= 0; i--) {
+        if (messages[i]?.role === 'user' && messages[i]?.content) {
+          targetPrompt = messages[i].content;
+          break;
+        }
+      }
+    }
+    if (targetPrompt) {
+      const cleanedMsgs = messages.filter((m) => m.status !== 'failed');
+      updateThreadMessages(activeConversationId, cleanedMsgs);
+      sendPrompt(targetPrompt);
+      showToast('Regenerating response...', 'info');
+    } else {
+      showToast('No prompt available to regenerate.', 'info');
+    }
+  }, [sending, messages, lastUserPrompt, activeConversationId, updateThreadMessages, sendPrompt, showToast]);
+
+  const submitMessageFeedback = useCallback(async (messageId, feedback) => {
+    if (!messageId || String(messageId).startsWith('err-') || String(messageId).startsWith('temp-')) {
+      showToast('Feedback recorded locally.', 'info');
+      return;
+    }
+    try {
+      await chatApi.sendMessageFeedback(messageId, feedback);
+      const updated = messages.map((m) =>
+        m.id === messageId ? { ...m, feedback } : m
+      );
+      updateThreadMessages(activeConversationId, updated);
+      showToast(feedback === 'up' ? 'Thanks for the feedback.' : 'Feedback noted.', 'success');
+    } catch {
+      showToast('Could not save feedback right now.', 'error');
+    }
+  }, [messages, activeConversationId, updateThreadMessages, showToast]);
 
   const handleRenameThread = useCallback(async (convId, newTitle) => {
     await renameThread(convId, newTitle);
@@ -237,6 +283,7 @@ export const AIWorkspaceProvider = ({ children }) => {
         messages,
         loading: loadingConversations || loadingMessages || checkingConnection,
         sending,
+        userSentSeq,
         searchFilter,
         setSearchFilter,
         error: connectionError || conversationError,
@@ -254,6 +301,8 @@ export const AIWorkspaceProvider = ({ children }) => {
         createNewChat,
         sendPrompt,
         retryLastPrompt,
+        regenerateMessage,
+        submitMessageFeedback,
         renameChat: handleRenameThread,
         deleteChat: handleDeleteThread,
         setSelectedCitation,

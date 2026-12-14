@@ -30,19 +30,14 @@ export default function LandingPage({ onAuthenticate, isAuthenticating }) {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
         >
           <div className="landing-page__logo-wrapper">
-            <GradientLogo textSize="text-4xl" iconSize={38} />
+            <GradientLogo textSize="text-4xl" showIcon={false} />
           </div>
 
           <div className="landing-page__subtitle-group">
             <h2 className="landing-page__title">Your AI-Powered Second Brain</h2>
+            {/* Phase 1.2: React Bits Pro Cipher Reveal pending REACTBITS_LICENSE_KEY */}
             <p className="landing-page__tagline">
-              <span>Store.</span>
-              <span className="dot">•</span>
-              <span>Search.</span>
-              <span className="dot">•</span>
-              <span>Study.</span>
-              <span className="dot">•</span>
-              <span>Remember.</span>
+              Elevate yourself
             </p>
           </div>
         </motion.div>
@@ -63,7 +58,7 @@ export default function LandingPage({ onAuthenticate, isAuthenticating }) {
 
       <footer className="landing-page__footer">
         <span className="landing-page__highlight-badge">
-          Private & Local-First AI Knowledge Vault
+          Private Personal Knowledge Workspace
         </span>
       </footer>
     </div>

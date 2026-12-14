@@ -1,6 +1,7 @@
 import uuid
 from typing import Optional, List
 from fastapi import APIRouter, Depends, Query, UploadFile, File, status, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -25,10 +26,12 @@ async def upload_document(
     db: Session = Depends(get_db)
 ):
     """
-    Uploads a single document (PDF, DOCX, TXT, MD) and executes the ingestion pipeline.
+    Uploads a single document (PDF, DOCX, TXT, MD) and executes the ingestion pipeline
+    in a worker threadpool so the async event loop stays responsive.
     """
     content = await file.read()
-    document = document_service.process_document_pipeline(
+    document = await run_in_threadpool(
+        document_service.process_document_pipeline,
         db=db,
         user_id=current_user.id,
         original_filename=file.filename or "file",
@@ -59,7 +62,8 @@ async def upload_multiple_documents(
     for file in files:
         try:
             content = await file.read()
-            doc = document_service.process_document_pipeline(
+            doc = await run_in_threadpool(
+                document_service.process_document_pipeline,
                 db=db,
                 user_id=current_user.id,
                 original_filename=file.filename or "file",
@@ -67,8 +71,10 @@ async def upload_multiple_documents(
                 content_type=file.content_type
             )
             results.append(doc)
-        except Exception as err:
-            errors.append(f"File '{file.filename}': {str(err)}")
+        except HTTPException as http_err:
+            errors.append(f"'{file.filename}': {http_err.detail}")
+        except Exception:
+            errors.append(f"'{file.filename}': Unable to process file")
             
     if not results and errors:
         raise HTTPException(

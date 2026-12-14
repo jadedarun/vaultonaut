@@ -1,10 +1,29 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import * as documentAPI from '../api/documents';
 import { useKnowledge } from './KnowledgeContext';
+import { useGoogleAuth } from './GoogleAuthContext';
 
 const DocumentContext = createContext(null);
 
+function sanitizeUploadError(rawMessage) {
+  const msg = (rawMessage || '').trim();
+  if (!msg) return 'Could not process this file. Please try again.';
+  // Keep clean validation messages, mask internal stack/DB/infrastructure strings
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes('traceback') ||
+    lower.includes('sqlalchemy') ||
+    lower.includes('psycopg') ||
+    lower.includes('chromadb') ||
+    lower.includes('pipeline failed')
+  ) {
+    return 'Unable to process this document right now. Please try again.';
+  }
+  return msg;
+}
+
 export const DocumentProvider = ({ children }) => {
+  const { isAuthenticated } = useGoogleAuth();
   const { fetchKnowledge } = useKnowledge();
   const [documents, setDocuments] = useState([]);
   const [total, setTotal] = useState(0);
@@ -29,15 +48,17 @@ export const DocumentProvider = ({ children }) => {
   const [query, setQuery] = useState('');
 
   const fetchStats = useCallback(async () => {
+    if (!isAuthenticated) return;
     try {
       const data = await documentAPI.getDocumentStatistics();
       if (data) setStats(data);
     } catch (err) {
       console.warn('Failed to fetch document stats:', err);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   const fetchDocuments = useCallback(async () => {
+    if (!isAuthenticated) return;
     setLoading(true);
     setError(null);
     try {
@@ -57,104 +78,84 @@ export const DocumentProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, statusFilter, extensionFilter, query]);
+  }, [isAuthenticated, page, pageSize, statusFilter, extensionFilter, query]);
 
   useEffect(() => {
-    fetchDocuments();
-    fetchStats();
-  }, [fetchDocuments, fetchStats]);
+    if (isAuthenticated) {
+      fetchDocuments();
+      fetchStats();
+    } else {
+      setDocuments([]);
+      setTotal(0);
+    }
+  }, [isAuthenticated, fetchDocuments, fetchStats]);
 
   const uploadFile = async (file) => {
-    const taskId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const taskId = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
     const ext = '.' + file.name.split('.').pop().toLowerCase();
     const newTask = {
       id: taskId,
-      file: file,
+      file,
       name: file.name,
       extension: ext,
-      size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+      size: file.size < 1024 * 1024
+        ? Math.max(1, Math.round(file.size / 1024)) + ' KB'
+        : (file.size / (1024 * 1024)).toFixed(2) + ' MB',
       uploadedAt: new Date().toISOString(),
-      progress: 15,
-      stage: 'Uploading file...',
-      stageIndex: 0,
+      progress: 5,
+      stage: 'Uploading',
       status: 'uploading',
       error: null,
-      chunk_count: null,
-      token_count: null,
-      character_count: null,
-      processing_duration_ms: null,
-      pipeline_stages: null
+      docId: null,
+      knowledgeId: null,
+      doc: null
     };
 
     setUploadQueue(prev => [newTask, ...prev]);
 
-    // Progressive stage simulation while upload and extraction is running on the backend
-    const stageTimer1 = setTimeout(() => {
-      setUploadQueue(prev => prev.map(t => t.id === taskId && t.status === 'uploading' ? {
-        ...t,
-        progress: 35,
-        stage: 'Validating format & SHA-256...',
-        stageIndex: 1
-      } : t));
-    }, 400);
-
-    const stageTimer2 = setTimeout(() => {
-      setUploadQueue(prev => prev.map(t => t.id === taskId && t.status === 'uploading' ? {
-        ...t,
-        progress: 60,
-        stage: 'Extracting text & page layout...',
-        stageIndex: 2
-      } : t));
-    }, 1200);
-
-    const stageTimer3 = setTimeout(() => {
-      setUploadQueue(prev => prev.map(t => t.id === taskId && t.status === 'uploading' ? {
-        ...t,
-        progress: 80,
-        stage: 'Chunking & vector indexing in ChromaDB...',
-        stageIndex: 5
-      } : t));
-    }, 2400);
-
     try {
-      const doc = await documentAPI.uploadDocument(file);
+      const doc = await documentAPI.uploadDocument(file, (uploadPct) => {
+        if (uploadPct < 100) {
+          const scaled = Math.max(5, Math.min(45, Math.round(uploadPct * 0.45)));
+          setUploadQueue(prev => prev.map(t => t.id === taskId && t.status !== 'completed' && t.status !== 'failed' ? {
+            ...t,
+            progress: scaled,
+            stage: 'Uploading',
+            status: 'uploading'
+          } : t));
+        } else {
+          setUploadQueue(prev => prev.map(t => t.id === taskId && t.status !== 'completed' && t.status !== 'failed' ? {
+            ...t,
+            progress: 70,
+            stage: 'Processing',
+            status: 'processing'
+          } : t));
+        }
+      });
 
-      clearTimeout(stageTimer1);
-      clearTimeout(stageTimer2);
-      clearTimeout(stageTimer3);
-
+      const isReady = doc?.status === 'completed';
       setUploadQueue(prev => prev.map(t => t.id === taskId ? {
         ...t,
         progress: 100,
-        stage: 'Ready for AI Workspace',
-        stageIndex: 8,
-        status: 'completed',
+        stage: isReady ? 'Ready' : 'Processing',
+        status: isReady ? 'completed' : 'processing',
         docId: doc.id,
         knowledgeId: doc.knowledge_id,
-        chunk_count: doc.chunk_count,
-        token_count: doc.token_count,
-        character_count: doc.character_count,
-        processing_duration_ms: doc.processing_duration_ms,
-        pipeline_stages: doc.pipeline_stages,
-        doc: doc
+        doc
       } : t));
 
       setDocuments(prev => [doc, ...prev]);
       setTotal(prev => prev + 1);
       fetchStats();
-      // Sync Knowledge Vault state automatically
       fetchKnowledge();
       return doc;
     } catch (err) {
-      clearTimeout(stageTimer1);
-      clearTimeout(stageTimer2);
-      clearTimeout(stageTimer3);
-
-      const errMsg = err.response?.data?.detail || err.response?.data?.message || err.message || 'Upload failed';
+      const rawMsg = err.response?.data?.detail || err.response?.data?.message || err.message;
+      const errMsg = sanitizeUploadError(rawMsg);
       setUploadQueue(prev => prev.map(t => t.id === taskId ? {
         ...t,
         progress: 100,
-        stage: `Failed: ${errMsg}`,
+        stage: 'Failed',
         status: 'failed',
         error: errMsg
       } : t));
@@ -166,9 +167,7 @@ export const DocumentProvider = ({ children }) => {
     const task = uploadQueue.find(t => t.id === taskId);
     if (!task || !task.file) return;
 
-    // Remove old failed task
     setUploadQueue(prev => prev.filter(t => t.id !== taskId));
-    // Trigger fresh upload
     return uploadFile(task.file);
   };
 
@@ -194,6 +193,7 @@ export const DocumentProvider = ({ children }) => {
       setDocuments(prev => prev.filter(d => d.id !== id));
       setTotal(prev => Math.max(0, prev - 1));
       fetchStats();
+      fetchKnowledge();
     } catch (err) {
       console.warn('Failed to delete document:', err);
     }

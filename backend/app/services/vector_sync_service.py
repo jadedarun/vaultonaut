@@ -18,7 +18,7 @@ def process_ai_indexing(
     document: Document,
     text_content: str,
     pages: Optional[List[Dict[str, Any]]] = None,
-    strategy: str = "fixed_overlap"
+    strategy: str = "semantic_paragraph"
 ) -> List[DocumentChunk]:
     """
     Executes AI Foundation Pipeline:
@@ -189,7 +189,7 @@ def process_knowledge_indexing(db: Session, knowledge: Any, text_content: str) -
 
     vector_ids = vector_store_service.upsert_chunks(
         user_id=str(knowledge.user_id),
-        document_id=None,
+        document_id="",
         knowledge_id=str(knowledge.id),
         chunks=raw_chunks,
         embeddings=embedding_service.generate_embeddings([c["chunk_text"] for c in raw_chunks]),

@@ -53,7 +53,7 @@ class UserService:
             user.last_name = last_name
         if full_name is not None:
             user.full_name = full_name
-        if profile_picture is not None:
+        if profile_picture:
             user.profile_picture = profile_picture
         if email_verified is not None:
             user.email_verified = email_verified

@@ -55,10 +55,11 @@ class ContextBuilderService:
 
             citations.append({
                 "source_num": idx,
+                "document_id": str(meta.get("document_id", "")) if meta.get("document_id") else None,
                 "document_title": doc_title,
                 "filename": filename,
                 "category": category,
-                "page_number": page_number,
+                "page_number": int(page_number) if page_number else 1,
                 "section_title": section_title,
                 "chunk_index": chunk_idx,
                 "similarity_score": score,

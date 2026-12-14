@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
     lastName: backendUser.last_name || 'User',
     displayName: backendUser.full_name || backendUser.first_name || 'Vaultonaut User',
     email: backendUser.email,
-    photoURL: backendUser.profile_picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(backendUser.full_name || backendUser.first_name || 'U')}&background=1e293b&color=ffffff&bold=true&size=128`,
+    photoURL: backendUser.profile_picture || null,
     emailVerified: backendUser.email_verified ?? true,
     provider: 'Google',
     createdAt: backendUser.created_at,
@@ -123,7 +123,15 @@ export function AuthProvider({ children }) {
       if (tokenResponse?.access_token) {
         processGoogleProfile(tokenResponse.access_token);
       } else {
-        processDemoLogin();
+        setAuthStatus('error');
+        const msg = 'Google Sign-In did not return an authorization token. Please try again.';
+        setErrorMessage(msg);
+        setToast({
+          type: 'error',
+          title: 'Sign-In Incomplete',
+          message: msg,
+          onRetry: () => loginWithGoogle(),
+        });
       }
     },
     onError: (errorResponse) => {
@@ -185,14 +193,22 @@ export function AuthProvider({ children }) {
     setErrorMessage(null);
     setToast(null);
     setAuthStatus('signing_in');
-    
+
     try {
       googleLoginTrigger();
     } catch (e) {
-      console.warn('Google OAuth trigger fallback:', e);
-      processDemoLogin();
+      console.error('Google OAuth trigger failed:', e);
+      setAuthStatus('error');
+      const msg = 'Unable to open Google Sign-In. Please check your popup settings and try again.';
+      setErrorMessage(msg);
+      setToast({
+        type: 'error',
+        title: 'Sign-In Unavailable',
+        message: msg,
+        onRetry: () => loginWithGoogle(),
+      });
     }
-  }, [googleLoginTrigger, processDemoLogin]);
+  }, [googleLoginTrigger]);
 
   const refreshUser = useCallback(async () => {
     try {

@@ -24,7 +24,7 @@ export default function CodeBlock({ language = 'text', code = '' }) {
       <div
         style={{
           display: 'flex',
-          justify: 'space-between',
+          justifyContent: 'space-between',
           alignItems: 'center',
           padding: '0.4rem 0.8rem',
           background: 'rgba(255, 255, 255, 0.04)',

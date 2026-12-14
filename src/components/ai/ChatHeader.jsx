@@ -28,7 +28,7 @@ export default function ChatHeader() {
             )}
           </h2>
           <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-            Chat with your personal knowledge grounded by Google Gemini & ChromaDB.
+            Explore your knowledge, ask questions, and discover new insights.
           </p>
         </div>
       </div>
@@ -44,8 +44,8 @@ export default function ChatHeader() {
 
         <button 
           className="btn-white-outline" 
-          onClick={() => navigate('/settings/ai')} 
-          title="AI Settings & Diagnostics" 
+          onClick={() => navigate('/settings/ai_preferences')} 
+          title="Preferences" 
           style={{ fontSize: '0.82rem', padding: '0.45rem' }}
         >
           <Settings size={15} />

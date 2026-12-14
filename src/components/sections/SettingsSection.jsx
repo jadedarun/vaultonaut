@@ -12,6 +12,7 @@ import PreferenceSection from '../ai/settings/PreferenceSection';
 import UsageDashboard from '../ai/settings/UsageDashboard';
 import KeyboardShortcutCard from '../ai/settings/KeyboardShortcutCard';
 import { authApi } from '../../api/auth';
+import UserAvatar from '../UserAvatar';
 import { 
   Settings as SettingsIcon, 
   User, 
@@ -101,6 +102,14 @@ export default function SettingsSection({ user, logout }) {
 
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('vaultonaut_theme') || 'dark';
+  });
+
+  const [responseStyle, setResponseStyle] = useState(() => {
+    return localStorage.getItem('vaultonaut_response_style') || 'detailed';
+  });
+
+  const [learningFocus, setLearningFocus] = useState(() => {
+    return localStorage.getItem('vaultonaut_learning_focus') || 'concepts';
   });
 
   const [versionClicks, setVersionClicks] = useState(0);
@@ -211,18 +220,14 @@ export default function SettingsSection({ user, logout }) {
           {activeTab === 'general' && (
             <div className="glass-card" style={{ padding: '1.8rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
-                <img 
-                  src={user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.displayName || 'User')}&background=1e293b&color=ffffff&bold=true&size=128`} 
-                  alt="Profile" 
-                  style={{ width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--color-arctic-3)' }}
-                />
+                <UserAvatar user={user} size={64} border="2px solid var(--color-arctic-3)" />
                 <div>
                   <h3 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--color-arctic-1)', margin: 0 }}>
                     {user?.displayName || `${user?.firstName || 'Vaultonaut'} ${user?.lastName || ''}`.trim()}
                   </h3>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>{user?.email || 'user@vaultonaut.com'}</p>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>{user?.email || ''}</p>
                   <span className="badge-tag" style={{ marginTop: '0.5rem', display: 'inline-block', fontSize: '0.72rem' }}>
-                    Authenticated via Google OAuth 2.0
+                    Google Account
                   </span>
                 </div>
               </div>
@@ -295,16 +300,6 @@ export default function SettingsSection({ user, logout }) {
                 </div>
 
                 <div style={{ padding: '1rem', background: 'var(--input-bg)', borderRadius: '0.5rem', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>Accent Theme Color</span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Choose system theme highlight colors.</span>
-                  <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.3rem' }}>
-                    <span style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#00d4ff', border: '2px solid #fff', cursor: 'pointer' }} title="Arctic Blue (Active)"></span>
-                    <span style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#10b981', cursor: 'pointer' }} title="Emerald Green"></span>
-                    <span style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#a855f7', cursor: 'pointer' }} title="Amethyst Purple"></span>
-                  </div>
-                </div>
-
-                <div style={{ padding: '1rem', background: 'var(--input-bg)', borderRadius: '0.5rem', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                   <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>Text & Display</span>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Typography is optimized for clear reading and study.</span>
                 </div>
@@ -317,18 +312,22 @@ export default function SettingsSection({ user, logout }) {
             <div className="glass-card" style={{ padding: '1.8rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Cpu size={18} color="var(--color-arctic-1)" />
-                <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>AI Response & Study Preferences</h4>
+                <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>Response & Study Preferences</h4>
               </div>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-                Customize how the AI Workspace assistant and Learning Studio formulate study materials.
+                Customize how Vaultonaut structures conversation replies and study aids.
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.2rem' }}>
                 <div style={{ padding: '1rem', background: 'var(--input-bg)', borderRadius: '0.5rem', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>Response Style</span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Preferred formulation style for chat workspace answers.</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Preferred format for AI Workspace responses.</span>
                   <select 
-                    defaultValue="detailed"
+                    value={responseStyle}
+                    onChange={(e) => {
+                      setResponseStyle(e.target.value);
+                      localStorage.setItem('vaultonaut_response_style', e.target.value);
+                    }}
                     className="input-field" 
                     style={{ width: '100%', padding: '0.45rem', background: 'var(--input-bg)', border: '1px solid var(--glass-border)', borderRadius: '0.4rem', color: 'var(--color-arctic-1)', fontSize: '0.82rem', marginTop: '0.3rem' }}
                   >
@@ -340,15 +339,19 @@ export default function SettingsSection({ user, logout }) {
 
                 <div style={{ padding: '1rem', background: 'var(--input-bg)', borderRadius: '0.5rem', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>Learning Goal Focus</span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Tailor auto-generated flashcards and study notes.</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Tailor flashcards and study notes in Learning Studio.</span>
                   <select 
-                    defaultValue="concepts"
+                    value={learningFocus}
+                    onChange={(e) => {
+                      setLearningFocus(e.target.value);
+                      localStorage.setItem('vaultonaut_learning_focus', e.target.value);
+                    }}
                     className="input-field" 
                     style={{ width: '100%', padding: '0.45rem', background: 'var(--input-bg)', border: '1px solid var(--glass-border)', borderRadius: '0.4rem', color: 'var(--color-arctic-1)', fontSize: '0.82rem', marginTop: '0.3rem' }}
                   >
-                    <option value="concepts" style={{ background: 'var(--input-bg)', color: 'var(--color-arctic-1)' }}>Conceptual Understanding (Focus on key terminology)</option>
-                    <option value="exams" style={{ background: 'var(--input-bg)', color: 'var(--color-arctic-1)' }}>Exam Preparation (Focus on mock Q&A style)</option>
-                    <option value="practical" style={{ background: 'var(--input-bg)', color: 'var(--color-arctic-1)' }}>Practical Application (Focus on examples & code)</option>
+                    <option value="concepts" style={{ background: 'var(--input-bg)', color: 'var(--color-arctic-1)' }}>Conceptual Understanding (Focus on key ideas)</option>
+                    <option value="exams" style={{ background: 'var(--input-bg)', color: 'var(--color-arctic-1)' }}>Exam Preparation (Focus on practice questions)</option>
+                    <option value="practical" style={{ background: 'var(--input-bg)', color: 'var(--color-arctic-1)' }}>Practical Application (Focus on examples)</option>
                   </select>
                 </div>
               </div>
@@ -405,30 +408,22 @@ export default function SettingsSection({ user, logout }) {
                   >
                     Vaultonaut v1.0.0
                   </strong>
-                  {' '}— An AI-powered personal knowledge and study assistant.
+                  {' '}— A personal knowledge and study workspace.
                 </p>
 
                 <p style={{ margin: 0 }}>
-                  Vaultonaut provides a local-first environment that allows you to:
+                  Vaultonaut gives you a private space to organize and learn from your material:
                 </p>
                 <ul style={{ paddingLeft: '1.2rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                  <li>Upload educational text, DOCX, and PDF learning materials securely.</li>
-                  <li>Build a structured personal knowledge base.</li>
-                  <li>Ask grounded questions and get detailed, citation-backed answers.</li>
-                  <li>Automatically generate interactive study flashcards and review quizzes.</li>
-                  <li>Analyze study progress and track learning analytics in real-time.</li>
+                  <li>Upload PDF, Word, Markdown, and plain text documents.</li>
+                  <li>Organize your notes and collections in one searchable library.</li>
+                  <li>Ask questions and receive answers backed by source citations.</li>
+                  <li>Study with generated flashcards, quizzes, and key summaries.</li>
+                  <li>Track your reading library and study activity over time.</li>
                 </ul>
 
-                <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.82rem' }}>
-                  <strong>Technology Acknowledgements:</strong> Built on top of Python FastAPI, React JS, PostgreSQL, and Gemini generative models.
-                </p>
-
                 <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', fontSize: '0.82rem' }}>
-                  <a href="https://github.com" target="_blank" rel="noreferrer" style={{ color: 'var(--color-arctic-3)', textDecoration: 'underline' }}>
-                    GitHub Repository
-                  </a>
-                  <span style={{ color: 'var(--text-muted)' }}>&bull;</span>
-                  <span style={{ color: 'var(--text-muted)' }}>Local-First Privacy Architecture</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Personal Knowledge Workspace</span>
                 </div>
               </div>
             </div>

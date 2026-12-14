@@ -11,7 +11,7 @@ export default function DocumentGrouping({ documentTitle = 'Document', chunks = 
         style={{
           width: '100%',
           display: 'flex',
-          justify: 'space-between',
+          justifyContent: 'space-between',
           alignItems: 'center',
           padding: '0.6rem 0.8rem',
           background: 'rgba(255, 255, 255, 0.03)',
@@ -30,7 +30,9 @@ export default function DocumentGrouping({ documentTitle = 'Document', chunks = 
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)' }}>
-          <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)' }}>{chunks.length} Chunks</span>
+          <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)' }}>
+            {chunks.length} {chunks.length === 1 ? 'Passage' : 'Passages'}
+          </span>
           {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </div>
       </button>
@@ -56,7 +58,8 @@ export default function DocumentGrouping({ documentTitle = 'Document', chunks = 
               }}
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                <Layers size={11} color="var(--color-arctic-1)" /> Chunk #{chunk.chunk_index || idx}
+                <Layers size={11} color="var(--color-arctic-1)" />{' '}
+                {chunk.section_title || (chunk.page_number || chunk.page_num ? `Page ${chunk.page_number || chunk.page_num}` : `Passage #${(chunk.chunk_index ?? idx) + 1}`)}
               </span>
               <span style={{ color: '#34d399', fontWeight: 600, fontFamily: 'var(--font-mono)' }}>
                 {((chunk.similarity_score || 0) * 100).toFixed(0)}%

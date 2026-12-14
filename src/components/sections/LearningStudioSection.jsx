@@ -97,11 +97,11 @@ export default function LearningStudioSection() {
   };
 
   const tools = [
-    { id: 'flashcards', label: 'AI Flashcards', icon: Layers },
-    { id: 'quiz', label: 'AI Quiz', icon: GraduationCap },
+    { id: 'flashcards', label: 'Flashcards', icon: Layers },
+    { id: 'quiz', label: 'Practice Quiz', icon: GraduationCap },
     { id: 'summary', label: 'Summaries', icon: FileText },
     { id: 'notes', label: 'Study Notes', icon: BookOpen },
-    { id: 'planner', label: 'Study Planner', icon: Calendar }
+    { id: 'planner', label: 'Study Guide', icon: Calendar }
   ];
 
   const currentDoc = documents.find(d => d.id === selectedDocId);
@@ -117,10 +117,10 @@ export default function LearningStudioSection() {
       {/* Document Selection Card */}
       <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', padding: '1.5rem' }}>
         <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-arctic-1)', margin: 0 }}>
-          Study Library Selector
+          Study Library
         </h3>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-          Select a document from your vault to load its AI-generated study cards and quizzes.
+          Select a document from your library to load its flashcards, quizzes, and study notes.
         </p>
         
         {documents.filter(d => d.status === 'completed').length === 0 ? (
@@ -183,8 +183,8 @@ export default function LearningStudioSection() {
       ) : status === 'generating' ? (
         <div className="glass-card" style={{ padding: '3rem', textAlign: 'center' }}>
           <RefreshCw size={32} className="spin-icon" style={{ animation: 'spin 2s linear infinite', marginBottom: '1rem', color: 'var(--color-arctic-1)', marginLeft: 'auto', marginRight: 'auto' }} />
-          <h4 style={{ color: 'var(--color-arctic-1)', margin: '0 0 0.5rem 0' }}>Creating study cards...</h4>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>Gemini is synthesizing flashcards and quizzes from your document.</p>
+          <h4 style={{ color: 'var(--color-arctic-1)', margin: '0 0 0.5rem 0' }}>Creating study materials...</h4>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>Preparing flashcards and practice questions from your document.</p>
         </div>
       ) : status === 'error' ? (
         <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
@@ -376,9 +376,9 @@ export default function LearningStudioSection() {
               ) : (
                 <>
                   <div className="glass-card" style={{ padding: '1.2rem' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>AI Summary Quick Insights</span>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>Study Summary</span>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.5rem', lineHeight: '1.5' }}>
-                      This document contains key concepts including <strong>{flashcards[0]?.q?.replace('?', '') || 'core subjects'}</strong>. Use AI Flashcards to review and flip cards to internalize terminology.
+                      This document covers key concepts including <strong>{flashcards[0]?.q?.replace('?', '') || 'core subjects'}</strong>. Use Flashcards to review and reinforce key ideas.
                     </p>
                   </div>
                   <div className="glass-card" style={{ padding: '1.2rem' }}>
@@ -392,7 +392,7 @@ export default function LearningStudioSection() {
                   <div className="glass-card" style={{ padding: '1.2rem' }}>
                     <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>Study Guide Tip</span>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.5rem', lineHeight: '1.5' }}>
-                      Ask questions about this file inside the <strong>AI Workspace</strong> for deep RAG grounded answers referencing page citations.
+                      Ask questions about this file inside the <strong>AI Workspace</strong> for detailed answers with page citations.
                     </p>
                   </div>
                 </>

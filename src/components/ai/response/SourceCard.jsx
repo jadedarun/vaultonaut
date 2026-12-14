@@ -1,24 +1,10 @@
 import { useAIWorkspace } from '../../../context/AIWorkspaceContext';
-import { FileText, ExternalLink, ShieldCheck, Sparkles } from 'lucide-react';
+import { FileText, ExternalLink } from 'lucide-react';
 
 export default function SourceCard({ citation }) {
   const { setSelectedCitation } = useAIWorkspace();
-
-  const scorePct = (floatVal) => (floatVal * 100).toFixed(0);
-  const similarityScore = citation.similarity_score || 0.0;
-  const matchPct = scorePct(similarityScore);
-
-  const getConfidenceBadge = (score) => {
-    if (score >= 0.80) {
-      return { label: 'High Confidence', bg: 'rgba(16, 185, 129, 0.15)', text: '#34d399', border: 'rgba(16, 185, 129, 0.3)' };
-    } else if (score >= 0.75) {
-      return { label: 'Medium Confidence', bg: 'rgba(59, 130, 246, 0.15)', text: '#60a5fa', border: 'rgba(59, 130, 246, 0.3)' };
-    } else {
-      return { label: 'Low Confidence', bg: 'rgba(245, 158, 11, 0.15)', text: '#fbbf24', border: 'rgba(245, 158, 11, 0.3)' };
-    }
-  };
-
-  const confidence = getConfidenceBadge(similarityScore);
+  const pageNum = citation.page_number || citation.page_num;
+  const pageLabel = pageNum ? `Page ${pageNum}` : `Passage ${(citation.chunk_index ?? 0) + 1}`;
 
   return (
     <div
@@ -74,7 +60,7 @@ export default function SourceCard({ citation }) {
             whiteSpace: 'nowrap'
           }}
         >
-          Page {citation.page_num || (citation.chunk_index !== undefined ? citation.chunk_index + 1 : 1)}
+          {pageLabel}
         </span>
       </div>
 
@@ -101,9 +87,11 @@ export default function SourceCard({ citation }) {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-        <span>Source Document Reference</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', color: 'var(--color-arctic-1)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.73rem', color: 'var(--text-muted)', gap: '0.5rem' }}>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {citation.section_title || 'View source'}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', color: 'var(--color-arctic-1)', flexShrink: 0 }}>
           Inspect <ExternalLink size={10} />
         </span>
       </div>

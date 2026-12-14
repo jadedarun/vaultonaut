@@ -44,17 +44,16 @@ export function useChatStatus() {
         setConnectionStatus('Connected');
       } else if (!isBackendOk) {
         setConnectionStatus('Backend Error');
-        setConnectionError('FastAPI backend service is unreachable or database is disconnected.');
+        setConnectionError('Service is temporarily unavailable. Please try again.');
       } else if (!isAiOk) {
         setConnectionStatus('AI Provider Offline');
-        setConnectionError('Google Gemini AI provider is unconfigured or not responding.');
+        setConnectionError('Assistant service is temporarily unavailable. Please try again.');
       }
     } catch (err) {
-      console.warn('Real AI connection check failed:', err);
+      console.warn('AI connection check failed:', err);
       setBackendConnected(false);
       setAiProviderConnected(false);
-      const msg = err.response?.data?.message || err.response?.data?.detail || err.message || 'Unable to connect to Vaultonaut services';
-      setConnectionError(msg);
+      setConnectionError('Unable to reach Vaultonaut services right now. Please try again.');
       setConnectionStatus('Connection Failed');
     } finally {
       setChecking(false);

@@ -68,17 +68,17 @@ export default function DashboardSection({ user, onNavigate }) {
 
   const stats = [
     { label: 'Documents', value: `${docStats.total_documents || documents.length} Files`, change: 'Your knowledge library' },
-    { label: 'Ready to Use', value: `${docStats.ai_ready_count || docStats.completed_count || 0} Ready`, change: 'Available for AI questions' },
+    { label: 'Ready', value: `${docStats.ai_ready_count || docStats.completed_count || 0} Ready`, change: 'Available to explore' },
     { label: 'Storage', value: `${docStats.total_storage_mb || 0} MB`, change: 'Documents stored' },
-    { label: 'Conversations', value: `${docStats.total_conversations || 0} Threads`, change: 'AI study sessions' },
+    { label: 'Conversations', value: `${docStats.total_conversations || 0} Threads`, change: 'Saved sessions' },
     { label: 'Study Cards', value: `${docStats.total_flashcards || 0} Cards`, change: 'Ready for review' }
   ];
 
   const quickActions = [
-    { title: 'Knowledge Vault', desc: 'Browse and manage your saved knowledge', icon: FileText, tabIndex: 1 },
-    { title: 'Upload Center', desc: 'Upload PDFs and other learning materials', icon: Upload, tabIndex: 2 },
-    { title: 'AI Workspace', desc: 'Ask questions and get answers from your documents', icon: Send, tabIndex: 3 },
-    { title: 'Learning Studio', desc: 'Turn your knowledge into flashcards, quizzes and study material', icon: GraduationCap, tabIndex: 4 }
+    { title: 'Knowledge Vault', desc: 'Browse and organize your saved knowledge', icon: FileText, tabIndex: 1 },
+    { title: 'Upload Center', desc: 'Upload documents and learning materials', icon: Upload, tabIndex: 2 },
+    { title: 'AI Workspace', desc: 'Ask questions and explore your documents', icon: Send, tabIndex: 3 },
+    { title: 'Learning Studio', desc: 'Review flashcards, quizzes, and study notes', icon: GraduationCap, tabIndex: 4 }
   ];
 
   const handleConversationClick = (convId) => {
@@ -96,7 +96,7 @@ export default function DashboardSection({ user, onNavigate }) {
     >
       {/* Hero Welcome Banner Card */}
       <div className="glass-card hero-banner">
-        <span className="badge-tag">Vaultonaut &bull; AI Study Assistant</span>
+        <span className="badge-tag">Personal Knowledge Workspace</span>
         <h1 className="hero-banner-title" style={{ marginTop: '0.6rem', marginBottom: '0.6rem' }}>
           Welcome back,{' '}
           <GradientText colors={['#ffffff', '#e4e4e7', '#a1a1aa', '#ffffff']} animationSpeed={5} showBorder={false}>
@@ -104,7 +104,7 @@ export default function DashboardSection({ user, onNavigate }) {
           </GradientText>
         </h1>
         <p style={{ color: 'var(--text-secondary)', maxWidth: '750px', fontSize: '1.05rem', lineHeight: '1.5', margin: '0 0 1.2rem 0' }}>
-          Vaultonaut is your personal AI-powered study assistant. Securely upload learning materials, ask questions with precise source citations, and convert documents into interactive flashcards and quizzes.
+          Upload learning materials, ask questions with source citations, and turn your documents into interactive flashcards and quizzes.
         </p>
 
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -112,7 +112,7 @@ export default function DashboardSection({ user, onNavigate }) {
             <FileText size={16} /> Open Knowledge Vault
           </button>
           <button className="btn-white-outline" onClick={() => onNavigate(3)}>
-            <Send size={16} /> Ask AI Assistant
+            <Send size={16} /> Open AI Workspace
           </button>
           <button className="btn-white-outline" onClick={() => onNavigate(4)}>
             <GraduationCap size={16} /> Learning Studio
@@ -126,7 +126,6 @@ export default function DashboardSection({ user, onNavigate }) {
           <h2 className="card-title">
             <Database size={20} className="logo-icon" /> Workspace Overview
           </h2>
-          <span className="badge-tag">AI Powered</span>
         </div>
 
         <div className="stat-group" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '1rem' }}>

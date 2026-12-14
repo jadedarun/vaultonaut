@@ -15,10 +15,13 @@ export default function ConversationSidebar() {
 
   return (
     <div
+      className={`conversation-sidebar-wrapper ${sidebarOpen ? 'mobile-open' : ''}`}
       style={{
         position: 'relative',
         width: `${sidebarWidth}px`,
         height: '100%',
+        minHeight: 0,
+        flexShrink: 0,
         boxSizing: 'border-box'
       }}
     >
@@ -30,6 +33,8 @@ export default function ConversationSidebar() {
           gap: '1rem',
           padding: '1rem',
           height: '100%',
+          minHeight: 0,
+          overflow: 'hidden',
           boxSizing: 'border-box',
           width: '100%'
         }}
@@ -52,12 +57,12 @@ export default function ConversationSidebar() {
           </button>
         </div>
 
-        {/* Search Filter with Ctrl+K shortcut ref */}
+        {/* Search Filter */}
         <div style={{ position: 'relative' }}>
           <input
             ref={searchInputRef}
             type="text"
-            placeholder="Search conversations (Ctrl+K)..."
+            placeholder="Search conversations..."
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             className="input-field"
@@ -67,7 +72,7 @@ export default function ConversationSidebar() {
         </div>
 
         {/* Conversation Thread List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', overflowY: 'auto', flex: 1 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', overflowY: 'auto', flex: 1, minHeight: 0 }}>
           <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '0.2rem' }}>
             Conversations ({filteredConversations.length})
           </span>

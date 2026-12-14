@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Cpu, RefreshCw, Database, Layers, Sparkles } from 'lucide-react';
+import { RefreshCw, BookOpen, Layers, Sparkles } from 'lucide-react';
 
 const THINKING_STAGES = [
-  { text: 'Searching 384d vector embeddings in ChromaDB...', icon: Database },
-  { text: 'Filtering context & merging source citations...', icon: Layers },
-  { text: 'Generating grounded response via Google Gemini...', icon: Sparkles }
+  { text: 'Reviewing your documents...', icon: BookOpen },
+  { text: 'Finding relevant passages...', icon: Layers },
+  { text: 'Preparing your response...', icon: Sparkles }
 ];
 
 export default function TypingIndicator() {
@@ -36,7 +36,7 @@ export default function TypingIndicator() {
           justifyContent: 'center'
         }}
       >
-        <Cpu size={16} />
+        <Sparkles size={16} />
       </div>
 
       <div 

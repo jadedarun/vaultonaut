@@ -10,24 +10,15 @@ import {
   Trash2, 
   Download, 
   AlertTriangle,
-  HardDrive,
   FileCheck,
-  Cpu,
-  Layers,
-  Sparkles,
-  Database,
-  Zap,
   Check,
-  Eye,
   RotateCcw,
   Clock,
-  Binary,
   MessageSquare,
   BookOpen
 } from 'lucide-react';
 import { useDocuments } from '../../context/DocumentContext';
 import { useKnowledge } from '../../context/KnowledgeContext';
-import PipelineVisualizationModal from '../upload/PipelineVisualizationModal';
 
 export default function UploadCenterSection() {
   const navigate = useNavigate();
@@ -47,7 +38,6 @@ export default function UploadCenterSection() {
   const [isDragging, setIsDragging] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
   const [toastType, setToastType] = useState('info');
-  const [selectedDocForPipeline, setSelectedDocForPipeline] = useState(null);
   const fileInputRef = useRef(null);
 
   const showToast = (msg, type = 'info') => {
@@ -60,15 +50,14 @@ export default function UploadCenterSection() {
 
   const handleFilesSelect = async (files) => {
     if (!files || files.length === 0) return;
-    
+
     const allowedExts = ['.pdf', '.docx', '.txt', '.md'];
     const invalidFiles = [];
     const validFiles = [];
 
-    // Check existing filenames to detect client-side duplicates upfront
     const existingFilenames = new Set([
-      ...documents.map(d => d.original_filename?.toLowerCase()),
-      ...uploadQueue.map(q => q.name?.toLowerCase())
+      ...documents.filter(d => d.status !== 'failed').map(d => d.original_filename?.toLowerCase()),
+      ...uploadQueue.filter(q => q.status !== 'failed').map(q => q.name?.toLowerCase())
     ]);
 
     Array.from(files).forEach(f => {
@@ -76,11 +65,11 @@ export default function UploadCenterSection() {
       if (!allowedExts.includes(ext)) {
         invalidFiles.push(f.name);
       } else if (f.size > 50 * 1024 * 1024) {
-        showToast(`'${f.name}' exceeds the 50MB maximum size limit`, 'error');
+        showToast(`'${f.name}' exceeds the 50MB maximum size limit.`, 'error');
       } else if (f.size === 0) {
-        showToast(`'${f.name}' is empty (0 bytes) and cannot be processed`, 'error');
+        showToast(`'${f.name}' is empty and cannot be uploaded.`, 'error');
       } else if (existingFilenames.has(f.name.toLowerCase())) {
-        showToast(`'${f.name}' is already in your vault or processing queue.`, 'warning');
+        showToast(`'${f.name}' is already in your library or upload queue.`, 'warning');
       } else {
         validFiles.push(f);
       }
@@ -94,14 +83,14 @@ export default function UploadCenterSection() {
       try {
         const { results, errors } = await uploadBatch(validFiles);
         if (results.length > 0) {
-          showToast(`Successfully ingested and indexed ${results.length} document(s)!`, 'success');
+          showToast(`Added ${results.length} document${results.length === 1 ? '' : 's'} to your library.`, 'success');
           fetchKnowledge();
         }
         if (errors.length > 0) {
-          showToast(`Upload note: ${errors.join('; ')}`, 'warning');
+          showToast(errors.join('; '), 'warning');
         }
       } catch (err) {
-        showToast(err.message || 'Document upload failed', 'error');
+        showToast(err.message || 'Document upload failed.', 'error');
       }
     }
   };
@@ -148,17 +137,15 @@ export default function UploadCenterSection() {
     }
   };
 
-  const PIPELINE_STAGES_SUMMARY = [
-    { title: 'Upload', desc: 'File payload & SHA-256' },
-    { title: 'Validation', desc: 'MIME & integrity check' },
-    { title: 'Extraction', desc: 'PyMuPDF page parser' },
-    { title: 'Cleaning', desc: 'NFC Unicode sanitize' },
-    { title: 'Tokenization', desc: 'cl100k_base count' },
-    { title: 'Chunking', desc: '800/150 contextual' },
-    { title: 'Embedding', desc: '384d all-MiniLM' },
-    { title: 'Vector DB', desc: 'ChromaDB HNSW' },
-    { title: 'Ready for AI', desc: 'Grounded retrieval' },
-  ];
+  const getCustomerStatusLabel = (status) => {
+    if (status === 'completed') return 'Ready';
+    if (status === 'failed') return 'Failed';
+    if (status === 'uploading') return 'Uploading';
+    return 'Processing';
+  };
+
+  const readyCount = stats.completed_count ?? documents.filter(d => d.status === 'completed').length;
+  const processingCount = (stats.processing_count ?? 0) + uploadQueue.filter(q => q.status === 'uploading' || q.status === 'processing').length;
 
   return (
     <motion.div
@@ -190,12 +177,13 @@ export default function UploadCenterSection() {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              {toastType === 'error' ? <AlertTriangle size={18} /> : toastType === 'success' ? <CheckCircle size={18} /> : <Sparkles size={18} />}
+              {toastType === 'error' ? <AlertTriangle size={18} /> : toastType === 'success' ? <CheckCircle size={18} /> : <FileCheck size={18} />}
               <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>{toastMessage}</span>
             </div>
-            <button 
-              onClick={() => setToastMessage(null)} 
+            <button
+              onClick={() => setToastMessage(null)}
               style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}
+              aria-label="Dismiss notification"
             >
               <X size={16} />
             </button>
@@ -203,13 +191,13 @@ export default function UploadCenterSection() {
         )}
       </AnimatePresence>
 
-      {/* Top Intake Card & Quick Vault Overview */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '1.5rem' }}>
+      {/* Top Upload Card & Summary */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.5rem', alignItems: 'stretch' }}>
         {/* Dropzone Card */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', textAlign: 'left', position: 'relative' }}>
-          <div className="card-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.8rem' }}>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', textAlign: 'left', position: 'relative', gridColumn: 'span 1' }}>
+          <div className="card-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.8rem', marginBottom: 0 }}>
             <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', margin: 0, fontSize: '1.25rem', fontWeight: 600 }}>
-              <Upload size={22} className="logo-icon" /> Document Intake Center
+              <Upload size={22} className="logo-icon" /> Upload Documents
             </h2>
             <div style={{ display: 'flex', gap: '0.4rem' }}>
               {['PDF', 'DOCX', 'TXT', 'MD'].map(ext => (
@@ -220,8 +208,8 @@ export default function UploadCenterSection() {
             </div>
           </div>
 
-          <p className="card-desc" style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
-            Ingest, tokenize, chunk, and embed knowledge documents with guaranteed vector indexing into ChromaDB.
+          <p className="card-desc" style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
+            Upload your documents and turn them into knowledge you can explore, understand, and revisit.
           </p>
 
           <div
@@ -234,15 +222,20 @@ export default function UploadCenterSection() {
               borderRadius: '0.85rem',
               padding: '2.5rem 1.5rem',
               textAlign: 'center',
-              background: isDragging ? 'rgba(0, 212, 255, 0.05)' : 'rgba(255,255,255,0.01)',
+              background: isDragging ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255,255,255,0.01)',
               transition: 'all 0.25s ease',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center'
             }}
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload size={44} className="dropzone-icon" style={{ color: 'var(--color-arctic-1)', marginBottom: '0.8rem' }} />
-            <p style={{ fontWeight: '600', marginBottom: '0.3rem', color: 'var(--color-arctic-1)', fontSize: '1rem' }}>
-              Drag & drop documents to execute AI pipeline
+            <Upload size={42} className="dropzone-icon" style={{ color: 'var(--color-arctic-1)', marginBottom: '0.8rem' }} />
+            <p style={{ fontWeight: 600, marginBottom: '0.3rem', color: 'var(--color-arctic-1)', fontSize: '1rem' }}>
+              Drag and drop your documents here
             </p>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.2rem' }}>
               Supports multiple files up to 50MB each (.pdf, .docx, .txt, .md)
@@ -254,85 +247,69 @@ export default function UploadCenterSection() {
               multiple
               accept=".pdf,.docx,.txt,.md"
               style={{ display: 'none' }}
-              onChange={(e) => handleFilesSelect(e.target.files)}
+              onChange={(e) => {
+                handleFilesSelect(e.target.files);
+                e.target.value = '';
+              }}
             />
 
-            <button 
-              className="btn-white-solid" 
+            <button
+              className="btn-white-solid"
               onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
               style={{ padding: '0.65rem 1.4rem', fontWeight: 600, fontSize: '0.88rem', borderRadius: '0.5rem' }}
             >
               Browse Files
             </button>
           </div>
-
-          {/* 9-Stage Process Flow Ribbon */}
-          <div style={{ marginTop: '0.5rem' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Authoritative 9-Stage Ingestion Workflow
-            </span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(75px, 1fr))', gap: '0.4rem', marginTop: '0.5rem' }}>
-              {PIPELINE_STAGES_SUMMARY.map((stg, i) => (
-                <div key={i} style={{ padding: '0.4rem 0.3rem', borderRadius: '0.4rem', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--color-arctic-1)' }}>{i + 1}. {stg.title}</div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stg.desc}</div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
 
-        {/* Study Library Statistics */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', textAlign: 'left' }}>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FileCheck size={18} color="var(--color-arctic-1)" /> Knowledge Index
-          </h3>
+        {/* Library Overview Statistics */}
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1.2rem', textAlign: 'left', maxWidth: '100%' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <FileCheck size={18} color="var(--color-arctic-1)" /> Library Overview
+            </h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem', background: 'var(--input-bg)', borderRadius: '0.65rem', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Documents:</span>
-              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>
-                {stats.total_documents || documents.length}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Indexed Chunks:</span>
-              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>
-                {stats.chunks_created || 0}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Dense Vectors:</span>
-              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>
-                {stats.vectors_stored || stats.chunks_created || 0}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Storage Used:</span>
-              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>
-                {stats.total_storage_mb || 0} MB
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>AI Status:</span>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#10b981', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                <CheckCircle size={13} /> {stats.ai_ready_count || documents.filter(d => d.status === 'completed').length} Ready
-              </span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.1rem', background: 'var(--input-bg)', borderRadius: '0.65rem', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Total Documents</span>
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>
+                  {stats.total_documents ?? documents.length}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Documents Ready</span>
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#10b981', fontFamily: 'var(--font-mono)' }}>
+                  {readyCount}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Processing</span>
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-arctic-2)', fontFamily: 'var(--font-mono)' }}>
+                  {processingCount}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Storage Used</span>
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-arctic-1)', fontFamily: 'var(--font-mono)' }}>
+                  {stats.total_storage_mb || 0} MB
+                </span>
+              </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: '0.6rem' }}>
-            <button 
-              className="btn-white-outline" 
+            <button
+              className="btn-white-outline"
               onClick={() => navigate('/ai-workspace')}
-              style={{ flex: 1, justifyContent: 'center', fontSize: '0.8rem', padding: '0.5rem' }}
+              style={{ flex: 1, justifyContent: 'center', fontSize: '0.82rem', padding: '0.55rem' }}
             >
-              <MessageSquare size={14} /> AI Chat
+              <MessageSquare size={14} /> AI Workspace
             </button>
-            <button 
-              className="btn-white-outline" 
+            <button
+              className="btn-white-outline"
               onClick={() => navigate('/learning-studio')}
-              style={{ flex: 1, justifyContent: 'center', fontSize: '0.8rem', padding: '0.5rem' }}
+              style={{ flex: 1, justifyContent: 'center', fontSize: '0.82rem', padding: '0.55rem' }}
             >
               <BookOpen size={14} /> Study
             </button>
@@ -340,17 +317,18 @@ export default function UploadCenterSection() {
         </div>
       </div>
 
-      {/* Dedicated Processing Queue */}
+      {/* Upload Activity Queue */}
       {uploadQueue.length > 0 && (
         <div className="glass-card" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <RefreshCw size={18} className="logo-icon" style={{ animation: uploadQueue.some(q => q.status === 'uploading') ? 'spin 2s linear infinite' : 'none' }} /> 
-              Dedicated Processing Queue ({uploadQueue.length})
+              <RefreshCw
+                size={18}
+                className="logo-icon"
+                style={{ animation: uploadQueue.some(q => q.status === 'uploading' || q.status === 'processing') ? 'spin 2s linear infinite' : 'none' }}
+              />
+              Upload Queue ({uploadQueue.length})
             </h3>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              Live ingestion pipeline status
-            </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
@@ -360,18 +338,18 @@ export default function UploadCenterSection() {
               const isDone = task.status === 'completed';
 
               return (
-                <div 
-                  key={task.id} 
-                  style={{ 
-                    padding: '1.1rem', 
-                    background: 'var(--input-bg)', 
-                    borderRadius: '0.65rem', 
-                    border: isFailed ? '1px solid rgba(239, 68, 68, 0.4)' : isDone ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(255,255,255,0.06)' 
+                <div
+                  key={task.id}
+                  style={{
+                    padding: '1.1rem',
+                    background: 'var(--input-bg)',
+                    borderRadius: '0.65rem',
+                    border: isFailed ? '1px solid rgba(239, 68, 68, 0.4)' : isDone ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(255,255,255,0.06)'
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      <span 
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      <span
                         style={{
                           fontSize: '0.72rem',
                           fontWeight: 700,
@@ -390,67 +368,55 @@ export default function UploadCenterSection() {
                         <Clock size={11} /> {formatRelativeTime(task.uploadedAt)}
                       </span>
                     </div>
-                    
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      {task.chunk_count !== null && (
-                        <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '0.3rem', background: 'rgba(255,255,255,0.05)', color: 'var(--color-arctic-1)' }}>
-                          {task.chunk_count} chunks
-                        </span>
-                      )}
 
-                      <span 
-                        style={{ 
-                          fontSize: '0.8rem', 
-                          color: isDone ? '#10b981' : isFailed ? '#f87171' : 'var(--color-arctic-1)', 
-                          fontWeight: 600 
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <span
+                        style={{
+                          fontSize: '0.8rem',
+                          color: isDone ? '#10b981' : isFailed ? '#f87171' : 'var(--color-arctic-1)',
+                          fontWeight: 600
                         }}
                       >
                         {task.stage}
                       </span>
 
-                      {/* View Pipeline Action */}
-                      <button 
-                        className="btn-white-outline" 
-                        onClick={() => setSelectedDocForPipeline(task.doc || task)}
-                        style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
-                        title="View Full Pipeline Stages"
-                      >
-                        <Eye size={12} /> Pipeline
-                      </button>
-
-                      {/* Retry Action */}
                       {isFailed && (
-                        <button 
-                          className="btn-white-solid" 
+                        <button
+                          className="btn-white-solid"
                           onClick={() => retryTask(task.id)}
                           style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
-                          title="Retry failed upload"
+                          title="Retry upload"
                         >
                           <RotateCcw size={12} /> Retry
                         </button>
                       )}
 
-                      {/* Remove Action */}
-                      <button 
+                      <button
                         onClick={() => cancelTask(task.id)}
                         style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0.2rem' }}
                         title="Remove from queue"
+                        aria-label="Remove from queue"
                       >
                         <X size={15} />
                       </button>
                     </div>
                   </div>
 
-                  {/* Progress Bar */}
+                  {isFailed && task.error && (
+                    <p style={{ margin: '0 0 0.6rem 0', fontSize: '0.8rem', color: '#fca5a5' }}>
+                      {task.error}
+                    </p>
+                  )}
+
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                     <div style={{ flex: 1, height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
-                      <div 
-                        style={{ 
-                          width: `${task.progress}%`, 
-                          height: '100%', 
+                      <div
+                        style={{
+                          width: `${task.progress}%`,
+                          height: '100%',
                           background: isFailed ? '#ef4444' : isDone ? '#10b981' : 'var(--color-arctic-1)',
-                          transition: 'width 0.4s ease' 
-                        }} 
+                          transition: 'width 0.4s ease'
+                        }}
                       />
                     </div>
                     <span style={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)', color: isDone ? '#10b981' : isFailed ? '#f87171' : 'var(--text-muted)' }}>
@@ -464,15 +430,15 @@ export default function UploadCenterSection() {
         </div>
       )}
 
-      {/* Indexed Library Documents Grid */}
+      {/* Documents List */}
       <div className="glass-card" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.8rem' }}>
           <div>
             <h3 style={{ fontSize: '1.15rem', fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <FileCheck size={20} color="var(--color-arctic-1)" /> Verified Knowledge Documents ({documents.length})
+              <FileCheck size={20} color="var(--color-arctic-1)" /> Your Documents ({documents.length})
             </h3>
             <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-              Only documents that successfully completed text extraction, tokenization, and vector indexing are listed.
+              Documents ready to explore across Knowledge Vault, AI Workspace, and Learning Studio.
             </p>
           </div>
         </div>
@@ -480,17 +446,19 @@ export default function UploadCenterSection() {
         {documents.length === 0 ? (
           <div style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
             <FileText size={44} style={{ opacity: 0.3, marginBottom: '0.8rem' }} />
-            <p style={{ margin: 0, fontWeight: 600, fontSize: '1rem', color: 'var(--color-arctic-1)' }}>No knowledge documents yet</p>
-            <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.85rem' }}>Upload your first PDF or Word document above to begin building your personal AI knowledge base.</p>
+            <p style={{ margin: 0, fontWeight: 600, fontSize: '1rem', color: 'var(--color-arctic-1)' }}>No documents yet</p>
+            <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.85rem' }}>Upload a PDF, Word, Markdown, or text file above to get started.</p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '1rem' }}>
             {documents.map(doc => {
               const badgeStyle = getFormatBadgeColor(doc.file_extension);
               const isReady = doc.status === 'completed';
+              const isFailed = doc.status === 'failed';
+              const statusLabel = getCustomerStatusLabel(doc.status);
 
               return (
-                <div 
+                <div
                   key={doc.id}
                   style={{
                     padding: '1.2rem',
@@ -507,7 +475,7 @@ export default function UploadCenterSection() {
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.6rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <span 
+                        <span
                           style={{
                             fontSize: '0.72rem',
                             fontWeight: 700,
@@ -520,41 +488,23 @@ export default function UploadCenterSection() {
                         >
                           {doc.file_extension?.replace('.', '').toUpperCase() || 'FILE'}
                         </span>
-                        {isReady ? (
-                          <span 
-                            style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              padding: '0.2rem 0.5rem',
-                              borderRadius: '0.35rem',
-                              background: 'rgba(16, 185, 129, 0.15)',
-                              color: '#34d399',
-                              border: '1px solid rgba(16, 185, 129, 0.3)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem'
-                            }}
-                          >
-                            <Check size={11} /> Ready for AI
-                          </span>
-                        ) : (
-                          <span 
-                            style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              padding: '0.2rem 0.5rem',
-                              borderRadius: '0.35rem',
-                              background: 'rgba(239, 68, 68, 0.15)',
-                              color: '#f87171',
-                              border: '1px solid rgba(239, 68, 68, 0.3)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem'
-                            }}
-                          >
-                            <AlertTriangle size={11} /> {doc.status}
-                          </span>
-                        )}
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '0.2rem 0.5rem',
+                            borderRadius: '0.35rem',
+                            background: isReady ? 'rgba(16, 185, 129, 0.15)' : isFailed ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                            color: isReady ? '#34d399' : isFailed ? '#f87171' : '#60a5fa',
+                            border: `1px solid ${isReady ? 'rgba(16, 185, 129, 0.3)' : isFailed ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.25rem'
+                          }}
+                        >
+                          {isReady ? <Check size={11} /> : isFailed ? <AlertTriangle size={11} /> : <RefreshCw size={11} />}
+                          {statusLabel}
+                        </span>
                       </div>
 
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -562,75 +512,45 @@ export default function UploadCenterSection() {
                       </span>
                     </div>
 
-                    <h4 
-                      style={{ 
-                        margin: '0 0 0.5rem 0', 
-                        fontSize: '0.98rem', 
-                        fontWeight: 600, 
-                        color: 'var(--color-arctic-1)', 
-                        overflow: 'hidden', 
-                        textOverflow: 'ellipsis', 
-                        whiteSpace: 'nowrap' 
-                      }} 
+                    <h4
+                      style={{
+                        margin: '0 0 0.5rem 0',
+                        fontSize: '0.98rem',
+                        fontWeight: 600,
+                        color: 'var(--color-arctic-1)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}
                       title={doc.original_filename}
                     >
                       {doc.original_filename}
                     </h4>
 
-                    {/* Rich Document Processing Metadata */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      <span>Size: {formatFileSize(doc.file_size)}</span>
-                      {doc.page_count && <span>Pages: {doc.page_count}</span>}
-                      {doc.word_count && <span>Words: {doc.word_count.toLocaleString()}</span>}
-                      {doc.token_count && (
-                        <span style={{ color: 'var(--color-arctic-1)', fontWeight: 600 }}>
-                          Tokens: {doc.token_count.toLocaleString()}
-                        </span>
-                      )}
-                      {doc.chunk_count && (
-                        <span>Chunks: {doc.chunk_count}</span>
-                      )}
-                      {doc.processing_duration_ms && (
-                        <span>Duration: {(doc.processing_duration_ms / 1000).toFixed(2)}s</span>
-                      )}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <span>{formatFileSize(doc.file_size)}</span>
+                      {doc.page_count ? <span>{doc.page_count} {doc.page_count === 1 ? 'page' : 'pages'}</span> : null}
+                      {doc.word_count ? <span>{doc.word_count.toLocaleString()} words</span> : null}
                     </div>
                   </div>
 
                   {/* Actions Footer */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.8rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button
-                        className="btn-action"
-                        onClick={() => setSelectedDocForPipeline(doc)}
-                        title="View 9-Stage AI Ingestion Pipeline"
-                        style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
-                      >
-                        <Eye size={13} /> Pipeline
-                      </button>
-
-                      <button
-                        className="btn-action"
-                        onClick={() => downloadFile(doc.id, doc.original_filename)}
-                        title="Download Document"
-                        style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
-                      >
-                        <Download size={13} />
-                      </button>
-                    </div>
-
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.4rem', paddingTop: '0.8rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                     <button
-                      onClick={() => removeDocument(doc.id)}
-                      title="Delete Document"
-                      style={{
-                        background: 'rgba(239, 68, 68, 0.1)',
-                        border: '1px solid rgba(239, 68, 68, 0.2)',
-                        color: '#f87171',
-                        borderRadius: '0.4rem',
-                        padding: '0.4rem 0.6rem',
-                        cursor: 'pointer'
-                      }}
+                      className="btn-white-outline"
+                      onClick={() => downloadFile(doc.id, doc.original_filename)}
+                      style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                      title="Download document"
                     >
-                      <Trash2 size={14} />
+                      <Download size={12} /> Download
+                    </button>
+                    <button
+                      className="btn-white-outline"
+                      onClick={() => removeDocument(doc.id)}
+                      style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem', color: '#f87171', borderColor: 'rgba(239, 68, 68, 0.3)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                      title="Delete document"
+                    >
+                      <Trash2 size={12} /> Delete
                     </button>
                   </div>
                 </div>
@@ -639,13 +559,6 @@ export default function UploadCenterSection() {
           </div>
         )}
       </div>
-
-      {/* 9-Stage Pipeline Visualization Modal */}
-      <PipelineVisualizationModal
-        isOpen={Boolean(selectedDocForPipeline)}
-        onClose={() => setSelectedDocForPipeline(null)}
-        document={selectedDocForPipeline}
-      />
     </motion.div>
   );
 }

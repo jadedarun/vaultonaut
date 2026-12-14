@@ -1,16 +1,22 @@
+import { useNavigate } from 'react-router-dom';
 import { useAIWorkspace } from '../../context/AIWorkspaceContext';
 import MarkdownRenderer from './response/MarkdownRenderer';
 import SourceList from './response/SourceList';
 import MessageToolbar from './response/MessageToolbar';
 import MessageMetadata from './response/MessageMetadata';
-import { Cpu, CheckCircle, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Sparkles, AlertTriangle, RefreshCw, Upload } from 'lucide-react';
 
 export default function AssistantMessage({ message }) {
-  const { retryLastPrompt, sending } = useAIWorkspace();
+  const navigate = useNavigate();
+  const { retryLastPrompt, regenerateMessage, submitMessageFeedback, sending } = useAIWorkspace();
 
   const citations = message.retrieval_metadata?.citations || [];
+  const groundingStatus = message.retrieval_metadata?.grounding_status;
   const isGrounded = message.grounded !== false && message.retrieval_metadata?.grounded !== false;
   const isFailed = message.status === 'failed';
+  const isDevMode =
+    localStorage.getItem('vaultonaut_dev_mode') === 'true' &&
+    !!sessionStorage.getItem('vaultonaut_dev_token');
 
   if (isFailed) {
     return (
@@ -65,8 +71,26 @@ export default function AssistantMessage({ message }) {
     );
   }
 
+  let renderedBody = message.content;
+  if (groundingStatus === 'EMPTY_VAULT') {
+    renderedBody =
+      "You haven't added any documents yet. Upload your documents to start exploring your knowledge.";
+  } else if (groundingStatus === 'PROCESSING') {
+    renderedBody =
+      'Your documents are still being prepared. Please wait a moment and try asking again.';
+  } else if (
+    groundingStatus === 'REFUSED' ||
+    (!isGrounded &&
+      citations.length === 0 &&
+      typeof message.content === 'string' &&
+      message.content.includes('do not contain sufficient relevant information'))
+  ) {
+    renderedBody =
+      "I couldn't find enough information in your documents to answer that confidently. Try rephrasing your question or adding more relevant material.";
+  }
+
   return (
-    <div className="chat-msg system" style={{ alignSelf: 'flex-start', display: 'flex', gap: '0.85rem', width: '100%', maxWidth: '88%' }}>
+    <div className="chat-msg system" style={{ alignSelf: 'flex-start', display: 'flex', gap: '0.85rem', width: '100%', maxWidth: '88%', minWidth: 0 }}>
       <div 
         className="avatar" 
         style={{
@@ -83,7 +107,7 @@ export default function AssistantMessage({ message }) {
           boxShadow: '0 4px 12px rgba(0, 212, 255, 0.1)'
         }}
       >
-        <Cpu size={18} />
+        <Sparkles size={17} />
       </div>
 
       <div 
@@ -95,28 +119,38 @@ export default function AssistantMessage({ message }) {
           padding: '1.1rem 1.3rem',
           color: 'var(--color-arctic-1)',
           flex: 1,
+          minWidth: 0,
+          overflowWrap: 'anywhere',
           display: 'flex',
           flexDirection: 'column',
           gap: '0.8rem',
           boxShadow: '0 8px 24px rgba(0,0,0,0.2)'
         }}
       >
-        {/* Header Grounding Status & Developer Metadata */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--glass-border)', paddingBottom: '0.5rem' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: isGrounded ? '#34d399' : '#fbbf24', fontWeight: 600, fontSize: '0.78rem' }}>
-            {isGrounded ? <CheckCircle size={13} /> : <AlertTriangle size={13} />}
-            {isGrounded ? 'Grounded Answer' : 'Insufficient Context'}
-          </span>
-
-          <MessageMetadata metadata={message.retrieval_metadata} />
-        </div>
+        {isDevMode && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderBottom: '1px solid var(--glass-border)', paddingBottom: '0.4rem' }}>
+            <MessageMetadata metadata={message.retrieval_metadata} />
+          </div>
+        )}
 
         {/* Markdown Formatted Body */}
-        {message.content ? (
-          <MarkdownRenderer content={message.content} />
+        {renderedBody ? (
+          <MarkdownRenderer content={renderedBody} />
         ) : (
           <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-            The AI could not generate a response.
+            No response could be generated.
+          </div>
+        )}
+
+        {groundingStatus === 'EMPTY_VAULT' && (
+          <div>
+            <button
+              className="btn-white-outline"
+              onClick={() => navigate('/upload-center')}
+              style={{ fontSize: '0.8rem', padding: '0.45rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              <Upload size={14} /> Upload Documents
+            </button>
           </div>
         )}
 
@@ -124,7 +158,12 @@ export default function AssistantMessage({ message }) {
         <SourceList citations={citations} />
 
         {/* Action Toolbar */}
-        <MessageToolbar textContent={message.content} onRegenerate={retryLastPrompt} />
+        <MessageToolbar
+          textContent={renderedBody}
+          initialFeedback={message.feedback || null}
+          onRegenerate={() => regenerateMessage(message.id)}
+          onFeedback={(fb) => submitMessageFeedback(message.id, fb)}
+        />
       </div>
     </div>
   );

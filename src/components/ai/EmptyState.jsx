@@ -1,6 +1,6 @@
 import { useAIWorkspace } from '../../context/AIWorkspaceContext';
 import { useDocuments } from '../../context/DocumentContext';
-import { Plus, BookOpen, Upload, Sparkles } from 'lucide-react';
+import { Plus, BookOpen, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function EmptyState() {
@@ -8,18 +8,18 @@ export default function EmptyState() {
   const { createNewChat, sendPrompt, showToast, hasDocuments } = useAIWorkspace();
   const { documents } = useDocuments();
 
-  const userHasDocs = hasDocuments || (documents && documents.length > 0);
+  const userHasDocs = hasDocuments || (documents && documents.some(d => d.status === 'ready'));
 
   const suggestedQuestions = [
-    "What key concepts are covered in my uploaded documents?",
-    "Explain the core technical principles described in my knowledge vault.",
-    "Summarize the main findings and formulas from my documents.",
-    "What citations and sections directly support these insights?"
+    "What are the key ideas in my documents?",
+    "Help me understand this topic.",
+    "Summarize my uploaded documents.",
+    "What should I focus on learning?"
   ];
 
   const handleStarterClick = (q) => {
     if (!userHasDocs) {
-      showToast("Please upload a document to the Knowledge Vault first.", "warning");
+      showToast("Please upload a document in the Upload Center first.", "warning");
       return;
     }
     sendPrompt(q);
@@ -64,13 +64,13 @@ export default function EmptyState() {
       </div>
 
       <h3 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--color-arctic-1)', margin: '0 0 0.4rem 0' }}>
-        {userHasDocs ? 'Start your grounded AI conversation' : 'No knowledge documents yet'}
+        {userHasDocs ? 'Ask a question' : 'No documents uploaded yet'}
       </h3>
 
       <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 0 1.5rem 0', lineHeight: '1.5' }}>
         {userHasDocs 
-          ? 'Ask questions about your uploaded documents. Answers are strictly grounded in retrieved knowledge chunks with page citations.'
-          : 'To begin document-grounded conversations, upload your PDF, Word, or Markdown files in the Upload Center so the AI can extract, tokenize, and index them.'
+          ? 'Ask questions about your documents and discover what matters most.'
+          : "You haven't added any documents yet. Upload your PDF, Word, or Markdown files to start exploring your knowledge."
         }
       </p>
 
@@ -88,7 +88,7 @@ export default function EmptyState() {
           onClick={() => navigate('/upload-center')} 
           style={{ padding: '0.65rem 1.4rem', fontWeight: 600, marginBottom: '2rem', flexShrink: 0 }}
         >
-          <Upload size={16} /> Upload Knowledge Documents
+          <Upload size={16} /> Upload Documents
         </button>
       )}
 

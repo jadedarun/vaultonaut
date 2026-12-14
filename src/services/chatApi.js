@@ -90,16 +90,27 @@ export async function getAISettings() {
   }
 }
 
+export async function sendMessageFeedback(messageId, feedback) {
+  const response = await apiClient.post(`/api/chat/messages/${messageId}/feedback`, {
+    feedback
+  });
+  return response.data;
+}
+
 export async function getUsage() {
-  return {
-    total_conversations: 12,
-    total_messages: 84,
-    questions_today: 9,
-    documents_indexed: 18,
-    avg_response_time_ms: 650,
-    most_used_category: 'Research',
-    active_provider: 'Google Gemini'
-  };
+  try {
+    const response = await apiClient.get('/api/analytics/overview');
+    const data = response.data || {};
+    return {
+      total_conversations: data.total_conversations ?? 0,
+      total_messages: data.total_messages ?? 0,
+      questions_today: data.questions_today ?? 0,
+      documents_indexed: data.ready_documents ?? data.total_documents ?? 0,
+      avg_response_time_ms: data.avg_response_time_ms ?? null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getHealth() {

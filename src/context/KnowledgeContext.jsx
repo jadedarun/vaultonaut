@@ -1,9 +1,11 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import * as knowledgeAPI from '../api/knowledge';
+import { useGoogleAuth } from './GoogleAuthContext';
 
 const KnowledgeContext = createContext(null);
 
 export const KnowledgeProvider = ({ children }) => {
+  const { isAuthenticated } = useGoogleAuth();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -19,6 +21,7 @@ export const KnowledgeProvider = ({ children }) => {
   const [filterType, setFilterType] = useState('all'); // all | favorite | pinned
 
   const fetchKnowledge = useCallback(async () => {
+    if (!isAuthenticated) return;
     setLoading(true);
     setError(null);
     try {
@@ -45,11 +48,16 @@ export const KnowledgeProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, sort, order, query, category, filterType]);
+  }, [isAuthenticated, page, pageSize, sort, order, query, category, filterType]);
 
   useEffect(() => {
-    fetchKnowledge();
-  }, [fetchKnowledge]);
+    if (isAuthenticated) {
+      fetchKnowledge();
+    } else {
+      setItems([]);
+      setTotal(0);
+    }
+  }, [isAuthenticated, fetchKnowledge]);
 
   const createItem = async (payload) => {
     let newItem;

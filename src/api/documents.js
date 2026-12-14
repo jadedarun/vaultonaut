@@ -1,6 +1,6 @@
 import API from './axios';
 
-export const uploadDocument = async (file) => {
+export const uploadDocument = async (file, onUploadProgress) => {
   const formData = new FormData();
   formData.append('file', file);
   const response = await API.post('/api/documents/upload', formData, {
@@ -8,6 +8,12 @@ export const uploadDocument = async (file) => {
       'Content-Type': 'multipart/form-data',
     },
     timeout: 300000, // 5 mins timeout for ingestion
+    onUploadProgress: (progressEvent) => {
+      if (onUploadProgress && progressEvent.total) {
+        const pct = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+        onUploadProgress(pct);
+      }
+    },
   });
   return response.data;
 };

@@ -29,7 +29,6 @@ import { useDocuments } from '../../context/DocumentContext';
 import KnowledgeCard from '../knowledge/KnowledgeCard';
 import KnowledgeEditorModal from '../knowledge/KnowledgeEditorModal';
 import KnowledgeDeleteDialog from '../knowledge/KnowledgeDeleteDialog';
-import PipelineVisualizationModal from '../upload/PipelineVisualizationModal';
 
 function cleanTitle(title) {
   if (!title) return '';
@@ -95,8 +94,7 @@ export default function KnowledgeVaultSection() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingItem, setDeletingItem] = useState(null);
 
-  // Document pipeline / preview modal
-  const [selectedDocForPipeline, setSelectedDocForPipeline] = useState(null);
+  // Document preview modal
   const [previewDoc, setPreviewDoc] = useState(null);
 
   const categories = ['All', 'General', 'AI Engineering', 'System Design', 'Machine Learning', 'College Notes', 'Personal Notes', 'Documents', 'Quizzes', 'Flashcards'];
@@ -382,7 +380,7 @@ export default function KnowledgeVaultSection() {
                           }}
                         >
                           {isCompleted ? <CheckCircle size={11} /> : isFailed ? <AlertCircle size={11} /> : <RefreshCw size={11} className="spin-icon" />}
-                          {isCompleted ? 'Ready for AI' : isFailed ? 'Failed' : 'Processing'}
+                          {isCompleted ? 'Ready' : isFailed ? 'Failed' : 'Processing'}
                         </span>
                       </div>
 
@@ -408,7 +406,7 @@ export default function KnowledgeVaultSection() {
                         <span>Uploaded {uploadDate}</span>
                       </div>
 
-                      {/* Metadata Grid (Words, Tokens, Chunks) */}
+                      {/* Metadata Grid (Words, Pages, Reading Time) */}
                       <div style={{ 
                         display: 'grid', 
                         gridTemplateColumns: 'repeat(3, 1fr)', 
@@ -426,15 +424,15 @@ export default function KnowledgeVaultSection() {
                           </span>
                         </div>
                         <div>
-                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>Tokens</span>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>Pages</span>
                           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
-                            {(doc.token_count || 0).toLocaleString()}
+                            {doc.page_count || 1}
                           </span>
                         </div>
                         <div>
-                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>Chunks</span>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>Read Time</span>
                           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
-                            {doc.chunk_count || 0}
+                            {doc.reading_time || 1} min
                           </span>
                         </div>
                       </div>
@@ -445,19 +443,11 @@ export default function KnowledgeVaultSection() {
                       <div style={{ display: 'flex', gap: '0.4rem' }}>
                         <button 
                           className="btn-white-outline"
-                          onClick={() => setSelectedDocForPipeline(doc)}
-                          title="Inspect 9-stage processing pipeline"
-                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
-                        >
-                          <Cpu size={12} /> Pipeline
-                        </button>
-                        <button 
-                          className="btn-white-outline"
                           onClick={() => setPreviewDoc(doc)}
-                          title="Preview document metadata & details"
+                          title="View document details"
                           style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
                         >
-                          <Eye size={12} /> Inspect
+                          <Eye size={12} /> Details
                         </button>
                       </div>
 
@@ -710,21 +700,21 @@ export default function KnowledgeVaultSection() {
                 </div>
               </div>
               <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Token Count</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Pages</span>
                 <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
-                  {(previewDoc.token_count || 0).toLocaleString()} tokens (tiktoken)
+                  {previewDoc.page_count || 1} {(previewDoc.page_count || 1) === 1 ? 'page' : 'pages'}
                 </div>
               </div>
               <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Chunks Indexed</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Estimated Reading Time</span>
                 <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>
-                  {previewDoc.chunk_count || 0} chunks in ChromaDB
+                  {previewDoc.reading_time || 1} min
                 </div>
               </div>
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Status</span>
-                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#34d399' }}>
-                  {previewDoc.status === 'completed' ? 'AI Ready & Indexed' : previewDoc.status}
+                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: previewDoc.status === 'completed' ? '#34d399' : previewDoc.status === 'failed' ? '#f87171' : '#60a5fa' }}>
+                  {previewDoc.status === 'completed' ? 'Ready' : previewDoc.status === 'failed' ? 'Failed' : 'Processing'}
                 </div>
               </div>
             </div>
@@ -733,11 +723,10 @@ export default function KnowledgeVaultSection() {
               <button 
                 className="btn-white-outline"
                 onClick={() => {
-                  setSelectedDocForPipeline(previewDoc);
-                  setPreviewDoc(null);
+                  downloadFile(previewDoc.id, previewDoc.original_filename);
                 }}
               >
-                <Cpu size={15} /> View 9-Stage Pipeline
+                <Download size={15} /> Download
               </button>
               <button 
                 className="btn-white-solid"
@@ -752,13 +741,6 @@ export default function KnowledgeVaultSection() {
           </div>
         </div>
       )}
-
-      {/* 9-Stage Processing Pipeline Modal */}
-      <PipelineVisualizationModal
-        isOpen={Boolean(selectedDocForPipeline)}
-        onClose={() => setSelectedDocForPipeline(null)}
-        document={selectedDocForPipeline}
-      />
 
       {/* Editor Modal */}
       <KnowledgeEditorModal

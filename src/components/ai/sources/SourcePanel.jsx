@@ -8,7 +8,7 @@ import SourceMetadata from './SourceMetadata';
 import SourceActions from './SourceActions';
 import AIInsights from './AIInsights';
 import DocumentGrouping from './DocumentGrouping';
-import { X, Database, Eye, Network } from 'lucide-react';
+import { X, BookOpen } from 'lucide-react';
 
 export default function SourcePanel() {
   const { selectedCitation, setSelectedCitation } = useAIWorkspace();
@@ -44,9 +44,9 @@ export default function SourcePanel() {
     >
       {/* Panel Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <Database size={16} color="var(--color-arctic-1)" />
-          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>Source Explorer</h3>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <BookOpen size={16} color="var(--color-arctic-1)" />
+          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--color-arctic-1)' }}>Source Details</h3>
         </div>
 
         <button
@@ -77,35 +77,25 @@ export default function SourcePanel() {
         </div>
       )}
 
-      {/* Document Tree Grouping */}
-      <DocumentGrouping 
-        documentTitle={selectedCitation.document_title || selectedCitation.filename} 
-        chunks={[selectedCitation]} 
-        onSelectChunk={(c) => setSelectedCitation(c)} 
-      />
+      {/* Document Tree Grouping (when multiple passages or in dev mode) */}
+      {(isDevMode || selectedCitation.section_title) && (
+        <DocumentGrouping 
+          documentTitle={selectedCitation.document_title || selectedCitation.filename} 
+          chunks={[selectedCitation]} 
+          onSelectChunk={(c) => setSelectedCitation(c)} 
+        />
+      )}
 
-      {/* Extracted Chunk Content */}
+      {/* Extracted Passage Content */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-          Source Text Excerpt
+          Source Passage
         </div>
-        <ChunkViewer chunkText={selectedCitation.chunk_text || selectedCitation.snippet || selectedCitation.content || 'Retrieved text chunk snippet unavailable.'} />
+        <ChunkViewer chunkText={selectedCitation.chunk_text || selectedCitation.snippet || selectedCitation.content || 'Source excerpt unavailable.'} />
       </div>
 
       {/* Quick Action Buttons */}
       <SourceActions textToCopy={selectedCitation.chunk_text || selectedCitation.snippet || ''} />
-
-      {/* Document Preview Placeholder */}
-      <div style={{ padding: '0.8rem', borderRadius: '0.5rem', background: 'rgba(255,255,255,0.015)', border: '1px dashed rgba(255,255,255,0.1)', fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <Eye size={14} color="var(--color-arctic-1)" />
-        <span>Document Preview Placeholder (PDF / DOCX Viewer)</span>
-      </div>
-
-      {/* Related Knowledge Graph Placeholder */}
-      <div style={{ padding: '0.8rem', borderRadius: '0.5rem', background: 'rgba(255,255,255,0.015)', border: '1px dashed rgba(255,255,255,0.1)', fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <Network size={14} color="var(--color-arctic-1)" />
-        <span>Related Knowledge Graph (Notes & Conversations)</span>
-      </div>
 
       {/* Developer Mode Vector Metadata */}
       {isDevMode && <SourceMetadata citation={selectedCitation} />}

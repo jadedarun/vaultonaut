@@ -11,16 +11,19 @@ export default function AIWorkspace() {
       className="ai-workspace-container"
       style={{
         display: 'flex',
+        flex: 1,
         height: '100%',
+        minHeight: 0,
         width: '100%',
         gap: '1rem',
         padding: '1rem',
         boxSizing: 'border-box',
-        overflow: 'hidden'
+        overflow: 'hidden',
+        position: 'relative'
       }}
     >
       <ConversationSidebar />
-      <div style={{ flex: 1, height: '100%', minWidth: 0 }}>
+      <div style={{ flex: 1, height: '100%', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <ChatWindow />
       </div>
       {selectedCitation && <SourcePanel />}

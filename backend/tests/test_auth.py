@@ -35,7 +35,19 @@ def test_logout_endpoint(client):
     assert response.json() == {"success": True, "message": "Logged out successfully"}
 
 
-def test_demo_login_success(client):
+def test_demo_login_disabled_by_default(client):
+    """Production/default config keeps the developer auth bypass disabled."""
+    response = client.post("/auth/demo")
+    assert response.status_code == 403
+
+
+def test_demo_login_success_when_explicitly_enabled(client, monkeypatch):
+    """When explicitly opted in for local development, demo auth issues a bearer token."""
+    from app.config.settings import settings
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "development")
+    monkeypatch.setattr(settings, "ENABLE_DEV_AUTH_BYPASS", True)
+
     response = client.post("/auth/demo")
     assert response.status_code == 200
     data = response.json()

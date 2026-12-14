@@ -249,23 +249,30 @@ class EmbeddingService:
             except Exception as err:
                 logger.error(f"Failed to generate Gemini embeddings: {err}. Falling back to MiniLM.")
                 active_model = DEFAULT_MODEL_NAME
-                new_vectors = self._model.encode(missing_texts, batch_size=32, show_progress_bar=False, convert_to_numpy=True).tolist() if self._model else [[0.0] * dim for _ in missing_texts]
+                if self._model is None:
+                    raise RuntimeError("No embedding model is available to process text.")
+                new_vectors = self._model.encode(
+                    missing_texts,
+                    batch_size=32,
+                    show_progress_bar=False,
+                    normalize_embeddings=True,
+                    convert_to_numpy=True
+                ).tolist()
         else:
             if self._model is None:
-                logger.warning("Embedding model not loaded. Returning zero fallback vectors.")
-                new_vectors = [[0.0] * dim for _ in missing_texts]
-            else:
-                try:
-                    embeddings = self._model.encode(
-                        missing_texts,
-                        batch_size=32,
-                        show_progress_bar=False,
-                        convert_to_numpy=True
-                    )
-                    new_vectors = [vec.tolist() for vec in embeddings]
-                except Exception as err:
-                    logger.error(f"Error generating embeddings with {active_model}: {err}")
-                    raise RuntimeError(f"Embedding generation failed: {err}")
+                raise RuntimeError("Local embedding model is not initialized.")
+            try:
+                embeddings = self._model.encode(
+                    missing_texts,
+                    batch_size=32,
+                    show_progress_bar=False,
+                    normalize_embeddings=True,
+                    convert_to_numpy=True
+                )
+                new_vectors = [vec.tolist() for vec in embeddings]
+            except Exception as err:
+                logger.error(f"Error generating embeddings with {active_model}: {err}")
+                raise RuntimeError(f"Embedding generation failed: {err}")
 
         # 4. Save newly computed embeddings into cache
         items_to_persist = list(zip(missing_texts, new_vectors))

@@ -364,49 +364,49 @@ export default function AnalyticsSection() {
               {(overview?.total_tokens_processed || 0).toLocaleString()}
             </div>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-              tiktoken cl100k_base count
+              Processed text units
             </p>
           </div>
 
           {/* Card 5: Total Chunks Generated */}
           <div className="glass-card" style={{ padding: '1.3rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Chunks Generated</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Document Sections</span>
               <div style={{ color: 'var(--color-arctic-1)' }}><Hash size={18} /></div>
             </div>
             <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
               {(overview?.total_chunks_generated || 0).toLocaleString()}
             </div>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-              Sliding semantic chunks
+              Indexed reading sections
             </p>
           </div>
 
           {/* Card 6: Total Embeddings Created */}
           <div className="glass-card" style={{ padding: '1.3rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Embeddings Created</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Searchable Segments</span>
               <div style={{ color: 'var(--color-arctic-1)' }}><Database size={18} /></div>
             </div>
             <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
               {(overview?.total_embeddings_created || 0).toLocaleString()}
             </div>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-              384-dim dense vectors in ChromaDB
+              Indexed knowledge segments
             </p>
           </div>
 
           {/* Card 7: Total AI Conversations */}
           <div className="glass-card" style={{ padding: '1.3rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total AI Conversations</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total Conversations</span>
               <div style={{ color: 'var(--color-arctic-1)' }}><MessageSquare size={18} /></div>
             </div>
             <div style={{ fontSize: '1.9rem', fontWeight: 700, color: 'var(--color-arctic-1)', lineHeight: 1.1 }}>
               {overview?.total_conversations || 0}
             </div>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-              Saved study chat sessions
+              Saved study sessions
             </p>
           </div>
 
@@ -420,7 +420,7 @@ export default function AnalyticsSection() {
               {overview?.total_questions_asked || 0}
             </div>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.4rem 0 0 0' }}>
-              Inquiries submitted to Gemini
+              Questions asked in AI Workspace
             </p>
           </div>
         </div>

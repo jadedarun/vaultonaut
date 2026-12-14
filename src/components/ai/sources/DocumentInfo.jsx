@@ -1,9 +1,10 @@
-import { FileText, Sparkles, Folder, Calendar } from 'lucide-react';
+import { FileText, Folder, Calendar } from 'lucide-react';
 
 export default function DocumentInfo({ citation }) {
   const title = citation.document_title || citation.filename || 'Document';
-  const filename = citation.filename || 'File';
+  const filename = citation.filename || '';
   const category = citation.category || 'General';
+  const pageNum = citation.page_number || citation.page_num;
 
   return (
     <div 
@@ -25,18 +26,22 @@ export default function DocumentInfo({ citation }) {
           </h4>
         </div>
 
-        <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '0.35rem', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.3)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.2rem', whiteSpace: 'nowrap' }}>
-          <Sparkles size={11} /> AI Ready
-        </span>
+        {pageNum && (
+          <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '0.35rem', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', border: '1px solid rgba(59, 130, 246, 0.3)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+            Page {pageNum}
+          </span>
+        )}
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
           <Folder size={12} /> {category}
         </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-          <Calendar size={12} /> {filename}
-        </span>
+        {filename && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+            <Calendar size={12} /> {filename}
+          </span>
+        )}
       </div>
     </div>
   );

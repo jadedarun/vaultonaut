@@ -38,9 +38,16 @@ async def logout():
 @router.post("/demo", response_model=AuthTokenResponse, summary="Demo/Developer Bypass Authentication")
 async def demo_login(db: Session = Depends(get_db)):
     """
-    Authenticates a mock developer user for offline development.
-    Creates a PostgreSQL user if it doesn't exist and returns a valid JWT.
+    Authenticates a mock developer user for local development ONLY.
+    Disabled by default and strictly forbidden in non-development environments.
     """
+    from app.config.settings import settings
+    if settings.ENVIRONMENT.lower() != "development" or not settings.ENABLE_DEV_AUTH_BYPASS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Development authentication bypass is disabled."
+        )
+
     from app.services.user_service import UserService
     from app.schemas.user import UserCreate
     from app.core.security import create_access_token

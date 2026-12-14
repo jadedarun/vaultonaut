@@ -16,7 +16,8 @@ from app.schemas.chat import (
     ChatResponse,
     ConversationResponse,
     ConversationDetailResponse,
-    RenameConversationRequest
+    RenameConversationRequest,
+    MessageFeedbackRequest
 )
 from app.services.rag.rag_service import rag_service
 from app.services.rag import conversation_service
@@ -93,7 +94,8 @@ def chat_with_knowledge(
         query=request.query.strip(),
         conversation_id=request.conversation_id,
         top_k=request.top_k,
-        similarity_threshold=request.similarity_threshold
+        similarity_threshold=request.similarity_threshold,
+        response_style=request.response_style
     )
 
 
@@ -180,4 +182,38 @@ def get_message_sources(
         "citations": msg.retrieval_metadata.get("citations", []),
         "retrieved_count": msg.retrieval_metadata.get("retrieved_count", 0),
         "model_name": msg.retrieval_metadata.get("model_name")
+    }
+
+
+@router.post("/messages/{message_id}/feedback", summary="Save User Feedback on Assistant Response")
+def submit_message_feedback(
+    message_id: uuid.UUID,
+    request: MessageFeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Persists helpful/unhelpful feedback in retrieval_metadata for a specific assistant message.
+    """
+    msg = db.query(ConversationMessage).filter(ConversationMessage.id == message_id).first()
+    if not msg:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Message not found"
+        )
+    conversation_service.get_conversation_by_id(db, msg.conversation_id, current_user.id)
+
+    updated_meta = dict(msg.retrieval_metadata or {})
+    if request.feedback is None:
+        updated_meta.pop("feedback", None)
+    else:
+        updated_meta["feedback"] = request.feedback
+    msg.retrieval_metadata = updated_meta
+    db.commit()
+    db.refresh(msg)
+
+    return {
+        "success": True,
+        "message_id": msg.id,
+        "feedback": updated_meta.get("feedback")
     }

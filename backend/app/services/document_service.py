@@ -277,10 +277,11 @@ DOCUMENT CONTENT:
 
 
 def check_duplicate_document(db: Session, user_id: uuid.UUID, checksum_sha256: str) -> bool:
-    """Checks if a document with identical SHA-256 checksum already exists for this user."""
+    """Checks if a completed or active document with identical SHA-256 checksum already exists for this user."""
     existing = db.query(Document).filter(
         Document.user_id == user_id,
-        Document.checksum_sha256 == checksum_sha256
+        Document.checksum_sha256 == checksum_sha256,
+        Document.status != "failed"
     ).first()
     return existing is not None
 
@@ -364,9 +365,9 @@ def process_document_pipeline(
         # Automatically create Knowledge entry in Knowledge Vault
         knowledge_data = KnowledgeCreate(
             title=extracted.title or document.original_filename,
-            content=extracted.text or "(Empty document content)",
+            content=extracted.text,
             category="Documents",
-            tags=[document.file_extension.replace(".", "").upper(), "Ingested"],
+            tags=[document.file_extension.replace(".", "").upper(), "Document"],
             favorite=False,
             pinned=False,
             summary=None
@@ -407,6 +408,17 @@ def process_document_pipeline(
 
         return document
 
+    except (document_extractor.EmptyOrScannedDocumentError, document_extractor.CorruptedDocumentError) as validation_err:
+        db.rollback()
+        document.status = "failed"
+        document.processing_stage = "text_extraction"
+        document.processing_duration_ms = max(50, int((time.time() - start_time) * 1000))
+        db.commit()
+        logger.warning(f"Document extraction validation failed for document {document.id}: {validation_err}")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(validation_err)
+        )
     except Exception as err:
         db.rollback()
         document.status = "failed"
@@ -414,9 +426,10 @@ def process_document_pipeline(
         document.processing_duration_ms = max(50, int((time.time() - start_time) * 1000))
         db.commit()
         document.pipeline_stages = build_pipeline_stages(document)
+        logger.error(f"Document processing pipeline failed for document {document.id}: {err}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Document processing pipeline failed: {str(err)}"
+            detail="Unable to process this document right now. Please try again."
         )
 
 
